@@ -310,6 +310,84 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('saving after pages were added or cropped lands on the document, not the camera', (tester) async {
+    tester.view.physicalSize = const Size(400 * 3, 900 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final docs = _Docs(
+      ScannedDocument(
+        id: 'doc-1',
+        title: 'Original title',
+        createdAt: DateTime(2026, 10, 25, 12, 10),
+        updatedAt: DateTime(2026, 10, 25, 12, 10),
+        pages: [
+          for (var i = 0; i < 3; i++) DocumentPage(id: 'p$i', position: i, imagePath: _imageFile('page'), rawPath: _imageFile('raw'), width: 40, height: 60),
+        ],
+      ),
+    );
+    final session = _session(docs);
+    if (sl.isRegistered<DocumentDetailCubit>()) sl.unregister<DocumentDetailCubit>();
+    sl.registerFactoryParam<DocumentDetailCubit, String, void>(
+      (id, _) => DocumentDetailCubit(
+        documentId: id,
+        getDocument: GetDocument(docs),
+        renameDocument: RenameDocument(docs),
+        deleteDocument: DeleteDocument(docs),
+        exportDocument: ExportDocument(_NoExport()),
+        shareFile: ShareFile(_NoShare()),
+      ),
+    );
+    addTearDown(() => sl.unregister<DocumentDetailCubit>());
+
+    // Same shape as the app: the camera is a top-level route with the editor beneath it.
+    final router = GoRouter(
+      initialLocation: '/document/doc-1',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('HOME')),
+          routes: [
+            GoRoute(
+              path: 'document/:id',
+              builder: (_, s) => DocumentDetailPage(documentId: s.pathParameters['id']!),
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/scan',
+          builder: (_, _) => const Scaffold(body: Text('CAMERA')),
+          routes: [GoRoute(path: 'edit', builder: (_, _) => const EditPage())],
+        ),
+      ],
+    );
+    await tester.pumpWidget(app(session, router));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byIcon(AppIcons.editDocument));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.byType(EditPage), findsOneWidget);
+
+    // What Add > camera/gallery or the Crop tool do when they come back to the editor.
+    router.go('/scan/edit');
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.byType(EditPage), findsOneWidget);
+
+    session.setTitle('Edited title');
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton).last);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+
+    expect(docs.updates, 1);
+    expect(find.text('CAMERA'), findsNothing);
+    expect(find.text('Edited title'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _NoExport implements ExportRepository {

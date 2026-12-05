@@ -88,8 +88,10 @@ class _EditPageState extends State<EditPage> {
     }
     final next = editingSaved ? null : await runModeFollowUp(context, mode, doc);
     if (!mounted) return;
+    // After Add or Crop the router has rebuilt the stack as camera > editor, so popping would land on the camera.
+    final captureBelow = GoRouter.of(context).routerDelegate.currentConfiguration.matches.first.matchedLocation == '/scan';
     // Going back (not to the same address) lets the open document screen reload the pages that were replaced.
-    if (editingSaved && context.canPop()) {
+    if (editingSaved && context.canPop() && !captureBelow) {
       context.pop();
     } else {
       context.go('/document/${doc.id}');
