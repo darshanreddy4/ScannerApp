@@ -13,7 +13,7 @@ import '../domain/pdf_forms.dart';
 import '../domain/pdf_redact.dart';
 import 'pdf_picture_pages.dart';
 
-/// Paints [boxes] (shares of the page) solid black on a page picture and writes it as a JPEG. Runs in a background isolate.
+/// Paints [boxes] (shares of the page) solid, in each box's colour, on a page picture and writes it as a JPEG. Runs in a background isolate.
 ({int width, int height}) blackenPage(Uint8List picture, List<RedactBox> boxes, String outputPath) {
   var image = img.decodeImage(picture);
   if (image == null) throw const FormatException('Unsupported or damaged image');
@@ -27,7 +27,8 @@ import 'pdf_picture_pages.dart';
   for (final b in boxes) {
     // A pixel more on each side so no edge of the letters shows through.
     final x1 = (b.left * w).floor() - 1, y1 = (b.top * h).floor() - 1, x2 = (b.right * w).ceil() + 1, y2 = (b.bottom * h).ceil() + 1;
-    img.fillRect(image, x1: x1.clamp(0, w - 1), y1: y1.clamp(0, h - 1), x2: x2.clamp(0, w - 1), y2: y2.clamp(0, h - 1), color: img.ColorRgb8(0, 0, 0));
+    final paint = img.ColorRgb8((b.color >> 16) & 0xFF, (b.color >> 8) & 0xFF, b.color & 0xFF);
+    img.fillRect(image, x1: x1.clamp(0, w - 1), y1: y1.clamp(0, h - 1), x2: x2.clamp(0, w - 1), y2: y2.clamp(0, h - 1), color: paint);
   }
   File(outputPath).writeAsBytesSync(img.encodeJpg(image, quality: 90), flush: true);
   return (width: w, height: h);

@@ -13,10 +13,11 @@ import '../data/pdf_picture_pages.dart';
 import '../domain/pdf_redact.dart';
 import 'pdf_redact_cubit.dart';
 import 'pdf_result_card.dart';
+import 'redact_color_sheet.dart';
 import '../../../core/widgets/text.dart';
 import '../../../core/i18n/tr.dart';
 
-/// Covers parts of a PDF in solid black and writes a copy in which what was underneath is gone from the file.
+/// Covers parts of a PDF in solid colour (black unless chosen) and writes a copy in which what was underneath is gone from the file.
 class PdfRedactPage extends StatelessWidget {
   const PdfRedactPage({super.key, this.pages});
   final PdfPicturePages Function()? pages;
@@ -92,7 +93,7 @@ class _RedactView extends StatelessWidget {
                               SizedBox(width: AppSpacing.sm + 4),
                               Expanded(
                                 child: Text(
-                                  'Draw over names, numbers or anything private. The areas are painted black before the new PDF is made, so the text under them is not in the file at all and cannot be copied out. The pages become pictures, so no text on them can be selected. Your original file is not changed.',
+                                  'Draw over names, numbers or anything private. The areas are painted over before the new PDF is made, so the text under them is not in the file at all and cannot be copied out. Black is the default; you can pick any colour, or copy one from the page. The pages become pictures, so no text on them can be selected. Your original file is not changed.',
                                   style: TextStyle(fontSize: 13, height: 1.4),
                                 ),
                               ),
@@ -150,13 +151,16 @@ class _Editor extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: AppSpacing.xs),
                 child: Text(
-                  state.drawing
-                      ? 'Drag on a page over what to hide. Tap a black box to remove it.'
+                  state.picking
+                      ? 'Tap the page where the colour is.'
+                      : state.drawing
+                      ? 'Drag on a page over what to hide. Tap a box to remove it.'
                       : 'Scroll through the pages, then switch to Hide to cover things.',
                   key: const ValueKey('redact-hint'),
                   style: const TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
                 ),
               ),
+              const _ColorRow(),
             ],
           ),
         ),
@@ -180,7 +184,7 @@ class _Editor extends StatelessWidget {
                 if (state.result != null) ...[
                   PdfResultCard(
                     title: 'Your PDF is ready',
-                    message: 'The hidden areas are black in the file and what was under them is gone. Share this copy, not the original.',
+                    message: 'The hidden areas are covered in the file and what was under them is gone. Share this copy, not the original.',
                     path: state.result!.path,
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -209,6 +213,59 @@ class _Editor extends StatelessWidget {
   }
 }
 
+class _ColorRow extends StatelessWidget {
+  const _ColorRow();
+
+  static const _quick = <int>[0x000000, 0xFFFFFF, 0x666666, 0xE53935, 0x1E88E5];
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<PdfRedactCubit>().state;
+    final cubit = context.read<PdfRedactCubit>();
+    final color = state.color;
+    final custom = !_quick.contains(color);
+    Widget swatch(int rgb, bool selected) => Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: Color(0xFF000000 | rgb),
+        shape: BoxShape.circle,
+        border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: selected ? 3 : 1.5),
+      ),
+    );
+    Widget dot(int rgb, {required bool selected, required VoidCallback onTap, Key? key}) =>
+        InkResponse(key: key, onTap: state.busy ? null : onTap, radius: 22, child: swatch(rgb, selected));
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      children: [
+        const Text('Colour', style: TextStyle(fontSize: 12.5, color: AppColors.inkMuted)),
+        for (final c in _quick)
+          dot(c, selected: c == color, onTap: () => cubit.setColor(c), key: ValueKey('redact-quick-${c.toRadixString(16).padLeft(6, '0')}')),
+        IconButton(
+          key: const ValueKey('redact-color-more'),
+          tooltip: tr('Choose a colour'),
+          isSelected: custom,
+          icon: custom ? swatch(color, true) : const Icon(AppIcons.palette),
+          onPressed: state.busy
+              ? null
+              : () async {
+                  final picked = await pickRedactColor(context, color);
+                  if (picked != null) cubit.setColor(picked);
+                },
+        ),
+        ChoiceChip(
+          key: const ValueKey('redact-pick-color'),
+          avatar: const Icon(AppIcons.eyedropper, size: 16),
+          label: const Text('Match the page'),
+          selected: state.picking,
+          onSelected: state.busy ? null : cubit.setPicking,
+        ),
+      ],
+    );
+  }
+}
+
 class _PageView extends StatefulWidget {
   const _PageView({required this.index});
   final int index;
@@ -226,7 +283,7 @@ class _PageViewState extends State<_PageView> {
     final remove = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove this black box?'),
+        title: const Text('Remove this box?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
           TextButton(key: const ValueKey('redact-remove'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
@@ -274,15 +331,28 @@ class _PageViewState extends State<_PageView> {
                           child: GestureDetector(
                             key: ValueKey('box-${b.page}-${b.left.toStringAsFixed(3)}-${b.top.toStringAsFixed(3)}'),
                             onTap: () => _remove(b),
-                            child: const ColoredBox(color: Colors.black),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Color(0xFF000000 | b.color),
+                                border: Border.all(color: Colors.black26, width: 0.5),
+                              ),
+                            ),
                           ),
                         ),
                       if (_start != null && _now != null)
                         Positioned.fromRect(
                           rect: Rect.fromPoints(_start!, _now!),
-                          child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.6))),
+                          child: IgnorePointer(child: ColoredBox(color: Color(0xFF000000 | state.color).withValues(alpha: 0.6))),
                         ),
-                      if (state.drawing)
+                      if (state.picking)
+                        Positioned.fill(
+                          child: GestureDetector(
+                            key: ValueKey('pick-${widget.index}'),
+                            behavior: HitTestBehavior.translucent,
+                            onTapUp: (d) => cubit.pickColorAt(widget.index, d.localPosition.dx / w, d.localPosition.dy / h),
+                          ),
+                        ),
+                      if (state.drawing && !state.picking)
                         Positioned.fill(
                           child: GestureDetector(
                             key: ValueKey('draw-${widget.index}'),

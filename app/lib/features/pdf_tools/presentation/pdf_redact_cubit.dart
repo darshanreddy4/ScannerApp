@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
 import '../../../core/error/failures.dart';
@@ -13,6 +14,32 @@ import 'pdf_crop_cubit.dart' show imageAspect;
 
 enum RedactStatus { idle, opening, ready, saving, done }
 
+/// Reads "#1A73E8", "1a73e8" or the short "#18e" as 0xRRGGBB, or null when it is not a colour code.
+int? parseColorCode(String text) {
+  var t = text.trim();
+  if (t.startsWith('#')) t = t.substring(1);
+  if (t.length == 3) t = t.split('').map((c) => '$c$c').join();
+  if (t.length != 6 || !RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(t)) return null;
+  return int.parse(t, radix: 16);
+}
+
+/// The colour of the page around the point ([fx], [fy] as shares of the picture): the middle value of a small patch, so a speck of print
+/// next to the point does not tint the result.
+int sampleColorAt(img.Image image, double fx, double fy, {int radius = 3}) {
+  final cx = (fx * image.width).round().clamp(0, image.width - 1), cy = (fy * image.height).round().clamp(0, image.height - 1);
+  final r = <int>[], g = <int>[], b = <int>[];
+  for (var y = (cy - radius).clamp(0, image.height - 1); y <= (cy + radius).clamp(0, image.height - 1); y++) {
+    for (var x = (cx - radius).clamp(0, image.width - 1); x <= (cx + radius).clamp(0, image.width - 1); x++) {
+      final px = image.getPixel(x, y);
+      r.add(px.r.toInt());
+      g.add(px.g.toInt());
+      b.add(px.b.toInt());
+    }
+  }
+  int middle(List<int> v) => (v..sort())[v.length ~/ 2];
+  return (middle(r) << 16) | (middle(g) << 8) | middle(b);
+}
+
 class PdfRedactState extends Equatable {
   const PdfRedactState({
     this.path,
@@ -20,6 +47,8 @@ class PdfRedactState extends Equatable {
     this.boxes = const [],
     this.drawing = false,
     this.high = false,
+    this.color = 0x000000,
+    this.picking = false,
     this.status = RedactStatus.idle,
     this.result,
     this.failure,
@@ -32,6 +61,12 @@ class PdfRedactState extends Equatable {
   /// Dragging on a page draws a box (otherwise it scrolls the pages).
   final bool drawing;
   final bool high;
+
+  /// The colour new boxes are painted in (0xRRGGBB).
+  final int color;
+
+  /// The next tap on a page copies that spot's colour instead of doing anything else.
+  final bool picking;
   final RedactStatus status;
   final FilledPdf? result;
   final Failure? failure;
@@ -45,6 +80,8 @@ class PdfRedactState extends Equatable {
     List<RedactBox>? boxes,
     bool? drawing,
     bool? high,
+    int? color,
+    bool? picking,
     RedactStatus? status,
     Object? result = _keep,
     Object? failure = _keep,
@@ -54,6 +91,8 @@ class PdfRedactState extends Equatable {
     boxes: boxes ?? this.boxes,
     drawing: drawing ?? this.drawing,
     high: high ?? this.high,
+    color: color ?? this.color,
+    picking: picking ?? this.picking,
     status: status ?? this.status,
     result: identical(result, _keep) ? this.result : result as FilledPdf?,
     failure: identical(failure, _keep) ? this.failure : failure as Failure?,
@@ -62,7 +101,7 @@ class PdfRedactState extends Equatable {
   static const _keep = Object();
 
   @override
-  List<Object?> get props => [path, pageCount, boxes, drawing, high, status, result, failure];
+  List<Object?> get props => [path, pageCount, boxes, drawing, high, color, picking, status, result, failure];
 }
 
 class PdfRedactCubit extends Cubit<PdfRedactState> {
@@ -123,11 +162,30 @@ class PdfRedactCubit extends Cubit<PdfRedactState> {
     if (!state.busy) emit(state.copyWith(high: on, result: null));
   }
 
+  /// Chooses the colour for boxes drawn from now on; boxes already drawn keep theirs.
+  void setColor(int rgb) {
+    if (!state.busy) emit(state.copyWith(color: rgb & 0xFFFFFF, picking: false));
+  }
+
+  void setPicking(bool on) {
+    if (!state.busy) emit(state.copyWith(picking: on));
+  }
+
+  /// Copies the colour of a spot on a page ([fx], [fy] are shares of the page) and switches to drawing, so it can be used at once.
+  Future<void> pickColorAt(int page, double fx, double fy) async {
+    if (state.busy || !state.picking) return;
+    final preview = await _previews[page];
+    if (preview == null || isClosed) return;
+    final image = img.decodeImage(preview.bytes);
+    if (image == null) return;
+    emit(state.copyWith(color: sampleColorAt(image, fx, fy), picking: false, drawing: true));
+  }
+
   /// Adds a box from two corners given as shares of the page, in any order. Boxes that are too small are ignored.
   bool addBox(int page, double x1, double y1, double x2, double y2) {
     if (state.busy || page < 0 || page >= state.pageCount) return false;
     final l = x1 < x2 ? x1 : x2, r = x1 < x2 ? x2 : x1, t = y1 < y2 ? y1 : y2, b = y1 < y2 ? y2 : y1;
-    final box = RedactBox(page: page, left: l.clamp(0.0, 1.0), top: t.clamp(0.0, 1.0), right: r.clamp(0.0, 1.0), bottom: b.clamp(0.0, 1.0));
+    final box = RedactBox(page: page, left: l.clamp(0.0, 1.0), top: t.clamp(0.0, 1.0), right: r.clamp(0.0, 1.0), bottom: b.clamp(0.0, 1.0), color: state.color);
     if (box.width < minSize || box.height < minSize) return false;
     emit(state.copyWith(boxes: [...state.boxes, box], result: null, failure: null, status: RedactStatus.ready));
     return true;

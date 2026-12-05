@@ -166,6 +166,7 @@ abstract final class AppIcons {
   static const IconData split = LucideIcons.split;
   static const IconData star = LucideIcons.star;
   static const IconData palette = LucideIcons.palette;
+  static const IconData eyedropper = LucideIcons.pipette;
   static const IconData moveUp = LucideIcons.arrowUp;
   static const IconData moveDown = LucideIcons.arrowDown;
   static const IconData starFilled = LucideIcons.starOff;

@@ -508,6 +508,122 @@ void main() {
       expect(find.textContaining('is not in the file at all'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('the editor with the colour row fits a small phone at a large text size', (tester) async {
+      phone(tester, width: 320, height: 568);
+      mockPaths(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: PdfRedactPage(pages: () => FakePicturePages(1)),
+        ),
+      );
+      final cubit = tester.element(find.byType(Scaffold).first).read<PdfRedactCubit>();
+      await tester.runAsync(() => cubit.pick('/x/a.pdf'));
+      await tester.pump();
+      await settle(tester);
+      expect(find.byKey(const ValueKey('redact-pick-color')), findsOneWidget);
+      expect(find.byKey(const ValueKey('redact-save')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('colour codes are read with or without the hash, and rubbish is refused', () {
+      expect(parseColorCode('#1A73E8'), 0x1A73E8);
+      expect(parseColorCode(' 1a73e8 '), 0x1A73E8);
+      expect(parseColorCode('#18e'), 0x1188EE);
+      expect(parseColorCode('#12345'), isNull);
+      expect(parseColorCode('GGGGGG'), isNull);
+      expect(parseColorCode(''), isNull);
+    });
+
+    test('a box takes the colour chosen when it was drawn, and earlier boxes keep theirs', () async {
+      final c = make();
+      await c.pick('/x/a.pdf');
+      expect(c.state.color, 0x000000, reason: 'black unless chosen');
+      c.addBox(0, 0.1, 0.1, 0.4, 0.2);
+      c.setColor(0xF5F0E6);
+      c.addBox(0, 0.5, 0.5, 0.9, 0.6);
+      expect(c.state.boxes.map((b) => b.color), [0x000000, 0xF5F0E6]);
+      await c.save();
+      expect(redact.calls.single.boxes.map((b) => b.color), [0x000000, 0xF5F0E6]);
+      await c.close();
+    });
+
+    test('the colour copied from a page is the background, not a speck of print next to the spot', () {
+      final page = img.Image(width: 100, height: 100, numChannels: 3);
+      img.fill(page, color: img.ColorRgb8(245, 240, 230));
+      img.fillRect(page, x1: 50, y1: 50, x2: 51, y2: 51, color: img.ColorRgb8(0, 0, 0));
+      expect(sampleColorAt(page, 0.5, 0.5), 0xF5F0E6);
+      expect(sampleColorAt(page, 5, 5), 0xF5F0E6, reason: 'a spot outside the page is moved to its edge');
+    });
+
+    test('tapping a page in colour-copy mode takes its colour and switches to drawing', () async {
+      final c = PdfRedactCubit(service: redact, outputDir: () async => dir, pages: () => _SolidPages(const [30, 144, 255]));
+      await c.pick('/x/a.pdf');
+      await c.pickColorAt(0, 0.5, 0.5);
+      expect(c.state.color, 0x000000, reason: 'not asked to pick yet');
+      await c.preview(0);
+      c.setPicking(true);
+      await c.pickColorAt(0, 0.5, 0.5);
+      expect(c.state.picking, isFalse);
+      expect(c.state.drawing, isTrue);
+      final rgb = c.state.color;
+      expect((rgb >> 16) & 0xFF, closeTo(30, 6));
+      expect((rgb >> 8) & 0xFF, closeTo(144, 6));
+      expect(rgb & 0xFF, closeTo(255, 6));
+      await c.close();
+    });
+
+    testWidgets('the colour row picks a swatch or a pasted code, and the next box is drawn in it', (tester) async {
+      phone(tester);
+      mockPaths(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: PdfRedactPage(pages: () => FakePicturePages(1)),
+        ),
+      );
+      final cubit = tester.element(find.byType(Scaffold).first).read<PdfRedactCubit>();
+      await tester.runAsync(() => cubit.pick('/x/a.pdf'));
+      await tester.pump();
+      await settle(tester);
+
+      await tester.tap(find.byKey(const ValueKey('redact-quick-ffffff')));
+      await tester.pump();
+      expect(cubit.state.color, 0xFFFFFF);
+
+      await tester.tap(find.byKey(const ValueKey('redact-color-more')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('redact-color-code')), '#zz');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('redact-color-use')), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('redact-color-code')), '#F5F0E6');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('redact-color-use')));
+      await tester.pumpAndSettle();
+      expect(cubit.state.color, 0xF5F0E6);
+
+      await tester.tap(find.byKey(const ValueKey('redact-draw')));
+      await tester.pump();
+      final rect = tester.getRect(find.byKey(const ValueKey('draw-0')));
+      final gesture = await tester.startGesture(Offset(rect.left + rect.width * 0.2, rect.top + rect.height * 0.3));
+      await gesture.moveTo(Offset(rect.left + rect.width * 0.6, rect.top + rect.height * 0.4));
+      await gesture.up();
+      await tester.pump();
+      expect(cubit.state.boxes.single.color, 0xF5F0E6);
+
+      await tester.tap(find.byKey(const ValueKey('redact-pick-color')));
+      await tester.pump();
+      expect(cubit.state.picking, isTrue);
+      expect(find.textContaining('Tap the page where the colour is'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pick-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('draw-0')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('hiding really removes what was there', () {
@@ -524,6 +640,22 @@ void main() {
       expect(corner.r, greaterThan(240));
       // Around the old text, 12 px of every side of the box is black too, so no stroke of a letter can be seen at the edge.
       expect(done.getPixel(10, 15).r, lessThan(10), reason: 'one pixel margin around the box');
+    });
+
+    test('a box with a colour is painted in that colour, and a plain box stays black', () {
+      final src = img.Image(width: 200, height: 100, numChannels: 3);
+      img.fill(src, color: img.ColorRgb8(255, 255, 255));
+      final out = p.join(dir.path, 'coloured.jpg');
+      blackenPage(Uint8List.fromList(img.encodePng(src)), const [
+        RedactBox(page: 0, left: 0.05, top: 0.1, right: 0.4, bottom: 0.4, color: 0x1E5AC8),
+        RedactBox(page: 0, left: 0.55, top: 0.1, right: 0.9, bottom: 0.4),
+      ], out);
+      final done = img.decodeJpg(File(out).readAsBytesSync())!;
+      final blue = done.getPixel(45, 25), black = done.getPixel(150, 25);
+      expect(blue.r, closeTo(0x1E, 12));
+      expect(blue.g, closeTo(0x5A, 12));
+      expect(blue.b, closeTo(0xC8, 12));
+      expect(black.r + black.g + black.b, lessThan(30));
     });
 
     test('a whole PDF: every page becomes a picture, the covered words are not in the file, and the black box is', () async {
@@ -594,5 +726,18 @@ class _TextlikePages extends FakePicturePages {
     img.fillRect(image, x1: 30, y1: 115, x2: 270, y2: 125, color: img.ColorRgb8(30, 30, 30));
     img.fillRect(image, x1: 30, y1: 235, x2: 270, y2: 245, color: img.ColorRgb8(30, 30, 30));
     return Uint8List.fromList(img.encodePng(image));
+  }
+}
+
+/// A page that is one flat colour.
+class _SolidPages extends FakePicturePages {
+  _SolidPages(this.rgb) : super(1);
+  final List<int> rgb;
+
+  @override
+  Future<Uint8List> render(int page, {required int width, required bool png}) async {
+    final image = img.Image(width: 120, height: 160, numChannels: 3);
+    img.fill(image, color: img.ColorRgb8(rgb[0], rgb[1], rgb[2]));
+    return Uint8List.fromList(png ? img.encodePng(image) : img.encodeJpg(image, quality: 95));
   }
 }
