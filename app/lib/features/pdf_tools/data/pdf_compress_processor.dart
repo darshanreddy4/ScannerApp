@@ -25,11 +25,12 @@ class PdfCompressProcessor implements PdfCompressor {
   /// Turns a PDF into one picture per page.
   final Future<List<String>> Function(String pdfPath) pdfToImages;
 
-  /// From best quality to smallest file: (longest side in pixels, JPEG quality).
-  static const levels = <(int, int)>[(2000, 85), (1700, 78), (1400, 70), (1100, 60), (900, 50), (700, 40)];
+  /// From best quality to smallest file: (longest side in pixels, JPEG quality). The last step keeps small print readable (about 110 dpi on A4);
+  /// a limit that needs more than that is reported as not met instead of blurring the pages further.
+  static const levels = <(int, int)>[(2000, 88), (2000, 78), (1700, 72), (1500, 66), (1300, 60)];
 
   /// Used when no size limit is given.
-  static const balancedLevel = 2;
+  static const balancedLevel = 1;
 
   @override
   Future<Result<CompressedPdf>> compress({
