@@ -178,6 +178,15 @@ class DocxEditCubit extends Cubit<DocxEditState> {
 
   PageLayout get pageLayout => _doc!.pageLayout;
 
+  void setPageLayout(PageLayout layout) => _run(() => _doc!.setPageLayout(layout));
+
+  /// Starts a new page after paragraph [index]; returns the paragraph that holds the break.
+  int addPageBreak(int index) {
+    var created = index + 1;
+    _run(() => created = _doc!.insertPageBreakAfter(index));
+    return created;
+  }
+
   /// Enter in paragraph [index] at [offset]: the text after it moves to a new paragraph, whose index is returned. Enter in an empty list
   /// item ends the list instead and returns the same index.
   int pressEnter(int index, int offset) {

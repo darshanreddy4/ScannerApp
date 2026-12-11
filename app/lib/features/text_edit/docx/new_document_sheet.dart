@@ -92,8 +92,14 @@ class _NewDocumentSheetState extends State<_NewDocumentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final study = [for (final t in docTemplates) if (t.group == 'study' && t.id != 'blank') t];
-    final work = [for (final t in docTemplates) if (t.group == 'work') t];
+    final study = [
+      for (final t in docTemplates)
+        if (t.group == 'study' && t.id != 'blank') t,
+    ];
+    final work = [
+      for (final t in docTemplates)
+        if (t.group == 'work') t,
+    ];
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
@@ -125,11 +131,7 @@ class _NewDocumentSheetState extends State<_NewDocumentSheet> {
                           key: ValueKey('mine-${p.basenameWithoutExtension(f.path)}'),
                           leading: const Icon(AppIcons.docx, color: AppColors.primary),
                           title: Text(p.basenameWithoutExtension(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          trailing: IconButton(
-                            tooltip: tr('Delete'),
-                            icon: const Icon(AppIcons.delete, size: 20),
-                            onPressed: () => _remove(f),
-                          ),
+                          trailing: IconButton(tooltip: tr('Delete'), icon: const Icon(AppIcons.delete, size: 20), onPressed: () => _remove(f)),
                           onTap: () => Navigator.pop(context, _Pick(mine: f)),
                         ),
                     ],

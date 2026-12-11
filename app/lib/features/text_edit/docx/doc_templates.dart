@@ -21,13 +21,7 @@ DocPara _number(String t) => DocPara(t, list: DocList.number);
 DocPara _label(String label, String value) => DocPara.runs([DocRun('$label: ', bold: true), DocRun(value)]);
 
 final docTemplates = <DocTemplate>[
-  DocTemplate(
-    id: 'blank',
-    title: 'Blank document',
-    hint: 'Start from an empty page',
-    group: 'study',
-    build: () => [_p('')],
-  ),
+  DocTemplate(id: 'blank', title: 'Blank document', hint: 'Start from an empty page', group: 'study', build: () => [_p('')]),
   DocTemplate(
     id: 'assignment',
     title: 'Assignment',

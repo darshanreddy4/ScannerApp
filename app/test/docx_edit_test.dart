@@ -366,6 +366,47 @@ void main() {
     expect(paragraphs(d).length, anyOf(count, count + 1), reason: 'a paragraph that was only the picture goes with it');
   });
 
+  test('page size, orientation, margins and border are written, read back, saved and undone', () {
+    final d = openSample();
+    final before = d.pageLayout;
+    d.setPageLayout(
+      const PageLayout(
+        widthPt: 1190.6,
+        heightPt: 841.9,
+        left: 36,
+        right: 36,
+        top: 54,
+        bottom: 54,
+        border: PageBorder(style: 'double', widthPt: 1.5, color: 0xC62828, spacePt: 20),
+      ),
+    );
+    final l = d.pageLayout;
+    expect((l.widthPt, l.heightPt, l.left, l.top), (1190.6, 841.9, 36.0, 54.0));
+    expect(l.landscape, isTrue);
+    expect((l.border!.style, l.border!.widthPt, l.border!.color, l.border!.spacePt, l.border!.fromText), ('double', 1.5, 0xC62828, 20.0, false));
+    final xml = part(d.save(), 'word/document.xml');
+    expect(xml, contains('w:orient="landscape"'));
+    expect(xml, contains('<w:pgBorders'));
+    expect(DocxDocument.open(d.save()).pageLayout.border!.color, 0xC62828);
+    d.setPageLayout(l.copyWith(border: null));
+    expect(d.pageLayout.border, isNull);
+    expect(part(d.save(), 'word/document.xml'), isNot(contains('<w:pgBorders')));
+    d.undo();
+    d.undo();
+    expect((d.pageLayout.widthPt, d.pageLayout.border), (before.widthPt, before.border));
+  });
+
+  test('a page break paragraph is added and recognised, and an explicit break before a paragraph is read', () {
+    final d = openSample();
+    final at = para(d, 'First bullet').index;
+    final created = d.insertPageBreakAfter(at);
+    expect(created, at + 1);
+    expect(paragraphs(d)[created].pageBreakAfter, isTrue);
+    expect(paragraphs(d)[created].text, isEmpty);
+    final withBreak = DocxDocument.open(buildDocx([DocPara('One'), const DocPageBreak(), DocPara('Two')]));
+    expect(paragraphs(withBreak).map((p) => p.pageBreakAfter), [false, true, false]);
+  });
+
   test('two pictures get their own parts, and the other pictures are untouched', () {
     final d = openSample();
     d.insertPictureAfter(0, png(10, 10), extension: 'png', pixelWidth: 10, pixelHeight: 10);

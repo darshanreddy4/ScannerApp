@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/app_colors.dart';
@@ -330,6 +329,7 @@ class DocxPaper extends StatefulWidget {
   const DocxPaper({
     super.key,
     required this.blocks,
+    required this.layout,
     required this.scale,
     required this.controller,
     required this.scroll,
@@ -340,6 +340,9 @@ class DocxPaper extends StatefulWidget {
   });
 
   final List<DocBlock> blocks;
+
+  /// Paper size, margins and border.
+  final PageLayout layout;
 
   /// Pixels per point.
   final double scale;
@@ -362,6 +365,12 @@ class DocxPaperState extends State<DocxPaper> {
   final dropAfter = ValueNotifier<int?>(null);
   Timer? _autoScroll;
   Offset? _dragPoint;
+  final _tableKeys = <int, GlobalKey>{};
+
+  /// Space put before a block so that it starts on the next page, by the number of the block.
+  final _gaps = <int, double>{};
+  var _pages = 1;
+  var _measuring = false;
 
   GlobalKey keyFor(int index) => _keys.putIfAbsent(index, GlobalKey.new);
 
@@ -392,6 +401,50 @@ class DocxPaperState extends State<DocxPaper> {
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  /// Works out where one page ends and the next begins: a block that would cross the bottom margin moves to the top of the next page,
+  /// and a page break starts a new one. The words cannot be split across pages, so a block taller than a page just runs on.
+  void _paginate() {
+    _measuring = false;
+    if (!mounted) return;
+    final k = widget.scale, l = widget.layout;
+    final pageH = l.heightPt * k, topK = l.top * k, bottomK = l.bottom * k;
+    final stride = pageH + kPageGap;
+    final contentH = pageH - topK - bottomK;
+    var at = topK;
+    var forceNext = false;
+    final gaps = <int, double>{};
+    final blocks = widget.blocks;
+    for (var i = 0; i < blocks.length; i++) {
+      final b = blocks[i];
+      final box = (b is ParaBlock ? _keys[b.index] : _tableKeys[i])?.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) continue;
+      final h = box.size.height;
+      final page = (at / stride).floor();
+      final pageTop = page * stride + topK, limit = page * stride + pageH - bottomK;
+      final forced = forceNext || (b is ParaBlock && b.pageBreakBefore);
+      forceNext = false;
+      if (at > pageTop + 0.5 && (forced || (at + h > limit + 0.5 && h <= contentH))) {
+        final next = (page + 1) * stride + topK;
+        gaps[i] = next - at;
+        at = next;
+      }
+      at += h;
+      if (b is ParaBlock && b.pageBreakAfter) forceNext = true;
+    }
+    final pages = math.max(1, ((at + bottomK) / stride).ceil());
+    var changed = pages != _pages || gaps.length != _gaps.length;
+    for (final e in gaps.entries) {
+      if (((_gaps[e.key] ?? -1) - e.value).abs() > 0.5) changed = true;
+    }
+    if (!changed) return;
+    setState(() {
+      _pages = pages;
+      _gaps
+        ..clear()
+        ..addAll(gaps);
+    });
   }
 
   /// Scrolls so that paragraph [index] is in view.
@@ -463,18 +516,35 @@ class DocxPaperState extends State<DocxPaper> {
       final m = widget.matches[i];
       ranges.putIfAbsent(m.paragraph, () => []).add((m.start, m.end, i == widget.current));
     }
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: widget.controller.clearPicture,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _blocks(widget.blocks, ranges)),
+    final l = widget.layout, k = widget.scale;
+    if (!_measuring) {
+      _measuring = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _paginate());
+    }
+    final stride = l.heightPt * k + kPageGap;
+    return CustomPaint(
+      painter: _SheetsPainter(layout: l, k: k, pages: _pages),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(l.left * k, l.top * k, l.right * k, 0),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _pages * stride - kPageGap - l.top * k),
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: widget.controller.clearPicture,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _blocks(widget.blocks, ranges, top: true)),
+          ),
+        ),
+      ),
     );
   }
 
-  List<Widget> _blocks(List<DocBlock> blocks, Map<int, List<(int, int, bool)>> ranges) {
+  List<Widget> _blocks(List<DocBlock> blocks, Map<int, List<(int, int, bool)>> ranges, {bool top = false}) {
     final k = widget.scale;
     final out = <Widget>[];
     for (var i = 0; i < blocks.length; i++) {
       final b = blocks[i];
+      final gap = top ? _gaps[i] ?? 0 : 0.0;
+      if (gap > 0) out.add(SizedBox(height: gap));
       switch (b) {
         case ParaBlock():
           final prev = i > 0 && blocks[i - 1] is ParaBlock ? blocks[i - 1] as ParaBlock : null;
@@ -494,25 +564,28 @@ class DocxPaperState extends State<DocxPaper> {
         case TableBlock():
           final columns = b.rows.fold<int>(1, (m, r) => r.length > m ? r.length : m);
           out.add(
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 4 * k),
-              child: Table(
-                border: TableBorder.all(color: const Color(0xFF7F7F7F), width: math.max(0.5, 0.5 * k)),
-                defaultVerticalAlignment: TableCellVerticalAlignment.top,
-                children: [
-                  for (final row in b.rows)
-                    TableRow(
-                      children: [
-                        for (var c = 0; c < columns; c++)
-                          c < row.length
-                              ? Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 5.4 * k),
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _blocks(row[c], ranges)),
-                                )
-                              : const SizedBox.shrink(),
-                      ],
-                    ),
-                ],
+            KeyedSubtree(
+              key: top ? _tableKeys.putIfAbsent(i, GlobalKey.new) : null,
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 4 * k),
+                child: Table(
+                  border: TableBorder.all(color: const Color(0xFF7F7F7F), width: math.max(0.5, 0.5 * k)),
+                  defaultVerticalAlignment: TableCellVerticalAlignment.top,
+                  children: [
+                    for (final row in b.rows)
+                      TableRow(
+                        children: [
+                          for (var c = 0; c < columns; c++)
+                            c < row.length
+                                ? Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 5.4 * k),
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _blocks(row[c], ranges)),
+                                  )
+                                : const SizedBox.shrink(),
+                        ],
+                      ),
+                  ],
+                ),
               ),
             ),
           );
@@ -520,6 +593,83 @@ class DocxPaperState extends State<DocxPaper> {
     }
     return out;
   }
+}
+
+/// The distance between two pages, in pixels.
+const kPageGap = 14.0;
+
+/// Draws a white sheet with a shadow for each page, and the page border on it.
+class _SheetsPainter extends CustomPainter {
+  _SheetsPainter({required this.layout, required this.k, required this.pages});
+  final PageLayout layout;
+  final double k;
+  final int pages;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pageH = layout.heightPt * k, w = size.width, stride = pageH + kPageGap;
+    final shadow = Paint()
+      ..color = const Color(0x24000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    final white = Paint()..color = Colors.white;
+    for (var n = 0; n < pages; n++) {
+      final rect = Rect.fromLTWH(0, n * stride, w, pageH);
+      canvas.drawRect(rect.shift(const Offset(0, 1)), shadow);
+      canvas.drawRect(rect, white);
+      final border = layout.border;
+      if (border != null) _border(canvas, rect, border);
+    }
+  }
+
+  void _border(Canvas canvas, Rect page, PageBorder b) {
+    final paint = Paint()
+      ..color = Color(0xFF000000 | b.color)
+      ..strokeWidth = math.max(0.6, b.widthPt * k)
+      ..style = PaintingStyle.stroke;
+    final space = b.spacePt * k;
+    // Measured from the page edge, or from the text (outwards from the margin).
+    final left = b.fromText ? page.left + layout.left * k - space : page.left + space;
+    final right = b.fromText ? page.right - layout.right * k + space : page.right - space;
+    final top = b.fromText ? page.top + layout.top * k - space : page.top + space;
+    final bottom = b.fromText ? page.bottom - layout.bottom * k + space : page.bottom - space;
+    void line(Offset a, Offset c, {double shift = 0}) {
+      final horizontal = a.dy == c.dy;
+      final off = horizontal ? Offset(0, shift) : Offset(shift, 0);
+      _stroke(canvas, a + off, c + off, paint, b.style);
+    }
+
+    final gap = paint.strokeWidth * 2;
+    for (final side in b.sides) {
+      final (a, c) = switch (side) {
+        'top' => (Offset(left, top), Offset(right, top)),
+        'bottom' => (Offset(left, bottom), Offset(right, bottom)),
+        'left' => (Offset(left, top), Offset(left, bottom)),
+        _ => (Offset(right, top), Offset(right, bottom)),
+      };
+      if (b.style == 'double') {
+        line(a, c, shift: -gap / 2);
+        line(a, c, shift: gap / 2);
+      } else {
+        line(a, c);
+      }
+    }
+  }
+
+  void _stroke(Canvas canvas, Offset a, Offset c, Paint paint, String style) {
+    if (style != 'dashed' && style != 'dotted') {
+      canvas.drawLine(a, c, paint);
+      return;
+    }
+    final dash = paint.strokeWidth * (style == 'dashed' ? 4 : 1.2), gap = paint.strokeWidth * (style == 'dashed' ? 3 : 2.2);
+    final total = (c - a).distance;
+    final dir = (c - a) / total;
+    for (var d = 0.0; d < total; d += dash + gap) {
+      canvas.drawLine(a + dir * d, a + dir * math.min(d + dash, total), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SheetsPainter old) => old.layout != layout || old.k != k || old.pages != pages;
 }
 
 class _Para extends StatefulWidget {

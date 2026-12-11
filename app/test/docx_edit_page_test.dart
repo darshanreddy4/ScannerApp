@@ -11,6 +11,7 @@ import 'package:doculoom/core/theme/app_theme.dart';
 import 'package:doculoom/features/documents/data/datasources/document_local_data_source.dart';
 import 'package:doculoom/features/documents/data/library_files.dart';
 import 'package:doculoom/features/documents/data/repositories/document_repository_impl.dart';
+import 'package:doculoom/features/text_edit/docx/docx_builder.dart';
 import 'package:doculoom/features/text_edit/docx/docx_document.dart';
 import 'package:doculoom/features/text_edit/docx/docx_edit_cubit.dart';
 import 'package:doculoom/features/text_edit/docx/docx_edit_page.dart';
@@ -22,14 +23,14 @@ void main() {
   setUp(() => work = Directory.systemTemp.createTempSync('docx_edit_page'));
   tearDown(() => work.deleteSync(recursive: true));
 
-  Future<DocxEditCubit> open(WidgetTester tester) async {
+  Future<DocxEditCubit> open(WidgetTester tester, {String path = 'test/fixtures/text_edit/sample.docx'}) async {
     tester.view.physicalSize = const Size(400 * 3, 800 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
-        home: DocxEditPage(path: 'test/fixtures/text_edit/sample.docx', workDir: () async => work),
+        home: DocxEditPage(path: path, workDir: () async => work),
       ),
     );
     for (var i = 0; i < 40 && find.byKey(const ValueKey('docx-paper')).evaluate().isEmpty; i++) {
@@ -178,6 +179,64 @@ void main() {
     final blocks = cubit.state.blocks.whereType<ParaBlock>().toList();
     expect(blocks.first.pictures.where((p) => p.part.contains('dlpic')), hasLength(1), reason: 'the picture is now the first thing on the page');
     expect(blocks.skip(1).any((b) => b.pictures.any((p) => p.part.contains('dlpic'))), isFalse);
+  });
+
+  testWidgets('a long document runs on to more pages, each drawn as its own sheet', (tester) async {
+    final file = File('${work.path}/long.docx')..writeAsBytesSync(buildDocx([for (var i = 1; i <= 100; i++) DocPara('Line number $i of the long document')]));
+    final cubit = await open(tester, path: file.path);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+    final layout = cubit.pageLayout;
+    final size = tester.getSize(find.byKey(const ValueKey('docx-paper')));
+    final pageHeight = layout.heightPt * size.width / layout.widthPt;
+    expect(size.height / pageHeight, greaterThanOrEqualTo(3), reason: '100 lines do not fit on two pages');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('page setup changes the paper, the direction, the margins and the border, and can be undone', (tester) async {
+    final cubit = await open(tester);
+    await tester.tap(find.byKey(const ValueKey('docx-page-setup')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('page-size-A3')));
+    await tester.tap(find.byKey(const ValueKey('page-landscape')));
+    await tester.tap(find.byKey(const ValueKey('page-margins-narrow')));
+    await tester.tap(find.byKey(const ValueKey('page-border-double')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('page-border-color-c62828')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('page-apply')));
+    await tester.tap(find.byKey(const ValueKey('page-apply')));
+    await tester.pumpAndSettle();
+    final l = cubit.pageLayout;
+    expect((l.widthPt, l.heightPt), (1190.6, 841.9), reason: 'A3 on its side');
+    expect((l.left, l.top), (36.0, 36.0));
+    expect((l.border!.style, l.border!.color), ('double', 0xC62828));
+    expect(cubit.state.modified, isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const ValueKey('docx-undo')));
+    await tester.pumpAndSettle();
+    expect(cubit.pageLayout.widthPt, isNot(1190.6));
+    expect(cubit.pageLayout.border, isNull);
+  });
+
+  testWidgets('a page break starts a new page after the paragraph', (tester) async {
+    final cubit = await open(tester);
+    final para = paragraph(cubit, 'First bullet');
+    final count = cubit.document.paragraphCount;
+    await tester.tap(find.byKey(ValueKey('docx-para-${para.index}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('para-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('para-pagebreak')));
+    await tester.pumpAndSettle();
+    expect(cubit.document.paragraphCount, count + 1);
+    final shown = cubit.state.blocks.whereType<ParaBlock>().firstWhere((b) => b.index == para.index + 1);
+    expect(shown.pageBreakAfter, isTrue);
+    final layout = cubit.pageLayout;
+    final size = tester.getSize(find.byKey(const ValueKey('docx-paper')));
+    expect(size.height / (layout.heightPt * size.width / layout.widthPt), greaterThanOrEqualTo(2), reason: 'what follows is on the second page');
   });
 
   testWidgets('bold with nothing selected formats the whole paragraph; alignment changes', (tester) async {
@@ -337,6 +396,8 @@ void main() {
   testWidgets('the header and footer dialog sets the text and page numbers', (tester) async {
     final cubit = await open(tester);
     expect(cubit.headerFooter.header, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('docx-page-setup')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('docx-header-footer')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('hf-header')), 'Science project');
@@ -349,6 +410,8 @@ void main() {
     expect((now.header, now.footer, now.pageNumbers), ('Science project', 'Class 9B', true));
     expect(cubit.state.modified, isTrue);
 
+    await tester.tap(find.byKey(const ValueKey('docx-page-setup')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('docx-header-footer')));
     await tester.pumpAndSettle();
     expect(find.text('Science project'), findsOneWidget, reason: 'the dialog starts from what is there');

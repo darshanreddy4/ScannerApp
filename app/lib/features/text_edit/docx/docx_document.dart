@@ -39,7 +39,7 @@ sealed class DocBlock {
 
 /// The size of a page and its margins, in points (1/72 inch).
 class PageLayout {
-  const PageLayout({this.widthPt = 595.3, this.heightPt = 841.9, this.left = 72, this.right = 72, this.top = 72, this.bottom = 72});
+  const PageLayout({this.widthPt = 595.3, this.heightPt = 841.9, this.left = 72, this.right = 72, this.top = 72, this.bottom = 72, this.border});
   final double widthPt;
   final double heightPt;
   final double left;
@@ -47,7 +47,45 @@ class PageLayout {
   final double top;
   final double bottom;
 
+  /// The line drawn around every page, or null for none.
+  final PageBorder? border;
+
   double get textWidthPt => widthPt - left - right;
+  bool get landscape => widthPt > heightPt;
+
+  PageLayout copyWith({double? widthPt, double? heightPt, double? left, double? right, double? top, double? bottom, Object? border = _keepBorder}) =>
+      PageLayout(
+        widthPt: widthPt ?? this.widthPt,
+        heightPt: heightPt ?? this.heightPt,
+        left: left ?? this.left,
+        right: right ?? this.right,
+        top: top ?? this.top,
+        bottom: bottom ?? this.bottom,
+        border: identical(border, _keepBorder) ? this.border : border as PageBorder?,
+      );
+
+  static const _keepBorder = Object();
+}
+
+/// A line around the page. [style] is single, double, dashed or dotted; [spacePt] is the distance from the page edge, or from the text
+/// when [fromText] is set.
+class PageBorder {
+  const PageBorder({
+    this.style = 'single',
+    this.widthPt = 1,
+    this.color = 0x000000,
+    this.spacePt = 24,
+    this.fromText = false,
+    this.sides = const {'top', 'left', 'bottom', 'right'},
+  });
+  final String style;
+  final double widthPt;
+
+  /// 0xRRGGBB.
+  final int color;
+  final double spacePt;
+  final bool fromText;
+  final Set<String> sides;
 }
 
 /// A picture in a paragraph, with the size it has on the page.
@@ -77,7 +115,13 @@ class ParaBlock extends DocBlock {
     this.rightIndentPt = 0,
     this.styleId = '',
     this.contextual = false,
+    this.pageBreakBefore = false,
+    this.pageBreakAfter = false,
   });
+
+  /// The paragraph starts a new page, or the page is broken after it.
+  final bool pageBreakBefore;
+  final bool pageBreakAfter;
 
   /// The pictures of the paragraph with their sizes, in the same order as [images].
   final List<PicBlock> pictures;
@@ -647,6 +691,8 @@ class DocxDocument {
       rightIndentPt: props.right,
       styleId: styleId,
       contextual: props.contextual,
+      pageBreakBefore: pPr != null && _child(pPr, 'pageBreakBefore') != null && _on(_child(pPr, 'pageBreakBefore')!),
+      pageBreakAfter: _runsOf(p).any((r) => r.childElements.any((c) => _is(c, 'br') && _attr(c, 'type') == 'page')),
     );
   }
 
@@ -710,7 +756,108 @@ class DocxDocument {
       right: sane ? right : 72,
       top: pt(margin, 'top', 72),
       bottom: pt(margin, 'bottom', 72),
+      border: _readBorder(sect),
     );
+  }
+
+  PageBorder? _readBorder(XmlElement sect) {
+    final borders = _child(sect, 'pgBorders');
+    if (borders == null) return null;
+    final sides = <String>{};
+    XmlElement? first;
+    for (final name in const ['top', 'left', 'bottom', 'right']) {
+      final e = _child(borders, name);
+      if (e == null || _attr(e, 'val') == 'nil' || _attr(e, 'val') == 'none') continue;
+      sides.add(name);
+      first ??= e;
+    }
+    if (first == null) return null;
+    final val = _attr(first, 'val');
+    final style = val == 'double' ? 'double' : (val.startsWith('dash') ? 'dashed' : (val == 'dotted' || val == 'dotDash' ? 'dotted' : 'single'));
+    final color = _attr(first, 'color');
+    return PageBorder(
+      style: style,
+      widthPt: ((double.tryParse(_attr(first, 'sz')) ?? 8) / 8).clamp(0.25, 12.0).toDouble(),
+      color: RegExp(r'^[0-9A-Fa-f]{6}$').hasMatch(color) ? int.parse(color, radix: 16) : 0x000000,
+      spacePt: (double.tryParse(_attr(first, 'space')) ?? 24).clamp(0.0, 31.0).toDouble(),
+      fromText: _attr(borders, 'offsetFrom') == 'text',
+      sides: sides,
+    );
+  }
+
+  /// Sets the paper size, margins and page border of the document (its last section).
+  void setPageLayout(PageLayout l) {
+    final body = _body;
+    if (body == null) return;
+    _checkpoint();
+    var sect = _sectPr;
+    if (sect == null) {
+      sect = XmlElement(_n('sectPr'));
+      body.children.add(sect);
+    }
+    XmlElement ensure(String name, List<String> after) {
+      final found = _child(sect!, name);
+      if (found != null) return found;
+      final created = XmlElement(_n(name));
+      var at = 0;
+      for (var i = 0; i < sect.children.length; i++) {
+        final c = sect.children[i];
+        if (c is XmlElement && after.contains(c.name.local)) at = i + 1;
+      }
+      sect.children.insert(at, created);
+      return created;
+    }
+
+    String tw(double pt) => (pt * 20).round().toString();
+    final size = ensure('pgSz', const ['headerReference', 'footerReference', 'footnotePr', 'endnotePr', 'type']);
+    _setAttr(size, 'w', tw(l.widthPt));
+    _setAttr(size, 'h', tw(l.heightPt));
+    size.attributes.removeWhere((a) => a.name.local == 'orient');
+    if (l.landscape) _setAttr(size, 'orient', 'landscape');
+    final margin = ensure('pgMar', const ['headerReference', 'footerReference', 'footnotePr', 'endnotePr', 'type', 'pgSz']);
+    _setAttr(margin, 'top', tw(l.top));
+    _setAttr(margin, 'right', tw(l.right));
+    _setAttr(margin, 'bottom', tw(l.bottom));
+    _setAttr(margin, 'left', tw(l.left));
+    for (final e in const {'header': '720', 'footer': '720', 'gutter': '0'}.entries) {
+      if (_attr(margin, e.key).isEmpty) _setAttr(margin, e.key, e.value);
+    }
+    _child(sect, 'pgBorders')?.remove();
+    final border = l.border;
+    if (border != null && border.sides.isNotEmpty) {
+      final borders = ensure('pgBorders', const ['headerReference', 'footerReference', 'footnotePr', 'endnotePr', 'type', 'pgSz', 'pgMar', 'paperSrc']);
+      _setAttr(borders, 'offsetFrom', border.fromText ? 'text' : 'page');
+      final val = switch (border.style) {
+        'double' => 'double',
+        'dashed' => 'dashed',
+        'dotted' => 'dotted',
+        _ => 'single',
+      };
+      for (final name in const ['top', 'left', 'bottom', 'right']) {
+        if (!border.sides.contains(name)) continue;
+        final e = XmlElement(_n(name));
+        _setAttr(e, 'val', val);
+        _setAttr(e, 'sz', (border.widthPt * 8).round().clamp(2, 96).toString());
+        _setAttr(e, 'space', border.spacePt.round().clamp(0, 31).toString());
+        _setAttr(e, 'color', (border.color & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase());
+        borders.children.add(e);
+      }
+    }
+  }
+
+  /// Adds a paragraph that ends the page after paragraph [index]; what follows starts on a new page. Returns its index.
+  int insertPageBreakAfter(int index) {
+    final anchor = _paras[index];
+    _checkpoint();
+    final created = XmlElement(_n('p'));
+    final run = XmlElement(_n('r'));
+    final br = XmlElement(_n('br'));
+    _setAttr(br, 'type', 'page');
+    run.children.add(br);
+    created.children.add(run);
+    anchor.parent!.children.insert(anchor.parent!.children.indexOf(anchor) + 1, created);
+    _refresh();
+    return _paras.indexWhere((e) => identical(e, created));
   }
 
   String _embedOf(XmlElement blip) => blip.attributes.where((a) => a.name.local == 'embed').map((a) => a.value).firstOrNull ?? '';

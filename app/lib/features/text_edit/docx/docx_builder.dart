@@ -39,8 +39,16 @@ sealed class DocItem {
 }
 
 class DocPara extends DocItem {
-  DocPara(String text, {this.style = DocStyle.normal, this.list = DocList.none, bool bold = false, bool italic = false, this.align = 'left', int? color, double? sizePt})
-    : runs = [DocRun(text, bold: bold, italic: italic, color: color, sizePt: sizePt)];
+  DocPara(
+    String text, {
+    this.style = DocStyle.normal,
+    this.list = DocList.none,
+    bool bold = false,
+    bool italic = false,
+    this.align = 'left',
+    int? color,
+    double? sizePt,
+  }) : runs = [DocRun(text, bold: bold, italic: italic, color: color, sizePt: sizePt)];
   const DocPara.runs(this.runs, {this.style = DocStyle.normal, this.list = DocList.none, this.align = 'left'});
 
   final List<DocRun> runs;
@@ -63,11 +71,8 @@ class DocPageBreak extends DocItem {
 
 // ------------------------------------------------------------------ shared parts
 
-String _esc(String s) => s
-    .replaceAll(RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F]'), '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+String _esc(String s) =>
+    s.replaceAll(RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F]'), '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 String _headingStyle(String id, String name, int level, int size, String color, int before, int after) =>
     '<w:style w:type="paragraph" w:styleId="$id"><w:name w:val="$name"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>'

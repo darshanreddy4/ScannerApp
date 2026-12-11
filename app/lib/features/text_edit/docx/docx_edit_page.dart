@@ -19,6 +19,7 @@ import 'doc_template_store.dart';
 import 'docx_builder.dart';
 import 'docx_document.dart';
 import 'docx_edit_cubit.dart';
+import 'docx_page_setup.dart';
 import 'docx_paper.dart';
 import '../../../core/widgets/text.dart';
 import '../../../core/i18n/tr.dart';
@@ -186,6 +187,16 @@ class _EditViewState extends State<_EditView> {
     }
   }
 
+  Future<void> _pageSetup() async {
+    final cubit = context.read<DocxEditCubit>();
+    _paperCtl.flush();
+    final result = await showPageSetup(context, cubit.pageLayout);
+    if (result == null || !mounted) return;
+    final layout = result.layout;
+    if (layout != null) cubit.setPageLayout(layout);
+    if (result.headerFooter) await _headerFooter();
+  }
+
   Future<void> _headerFooter() async {
     final cubit = context.read<DocxEditCubit>();
     _paperCtl.flush();
@@ -289,10 +300,10 @@ class _EditViewState extends State<_EditView> {
                   onPressed: state.loading ? null : (_finding ? _closeFind : _openFind),
                 ),
                 IconButton(
-                  key: const ValueKey('docx-header-footer'),
-                  tooltip: tr('Header and footer'),
-                  icon: const Icon(Icons.vertical_split_outlined),
-                  onPressed: state.loading ? null : _headerFooter,
+                  key: const ValueKey('docx-page-setup'),
+                  tooltip: tr('Page setup'),
+                  icon: const Icon(Icons.crop_portrait),
+                  onPressed: state.loading ? null : _pageSetup,
                 ),
                 TextButton(
                   key: const ValueKey('docx-save'),
@@ -458,20 +469,15 @@ class _EditViewState extends State<_EditView> {
         const gutter = 8.0;
         // The page is drawn as wide as the screen and scaled up by the zoom, so it reads like the page seen on a computer.
         final k = (c.maxWidth - gutter * 2) / layout.widthPt * _zoom;
-        final paper = Container(
+        final paper = SizedBox(
           key: const ValueKey('docx-paper'),
           width: layout.widthPt * k,
-          constraints: BoxConstraints(minHeight: layout.heightPt * k),
-          padding: EdgeInsets.fromLTRB(layout.left * k, layout.top * k, layout.right * k, layout.bottom * k),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8)],
-          ),
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
             child: DocxPaper(
               key: _paperKey,
               blocks: state.blocks,
+              layout: layout,
               scale: k,
               controller: _paperCtl,
               scroll: _scroll,
@@ -745,6 +751,9 @@ class _FormatBar extends StatelessWidget {
                     case 'add':
                       paper.flush();
                       paper.focus(cubit.addAfter(index), commit: false);
+                    case 'pagebreak':
+                      paper.flush();
+                      paper.focus(cubit.addPageBreak(index), commit: false);
                     case 'picture':
                       onPicture(index);
                     case 'delete':
@@ -757,6 +766,11 @@ class _FormatBar extends StatelessWidget {
                     key: const ValueKey('para-add'),
                     value: 'add',
                     child: Row(children: [const Icon(AppIcons.add, size: 18), const SizedBox(width: 10), const Text('Add below')]),
+                  ),
+                  PopupMenuItem(
+                    key: const ValueKey('para-pagebreak'),
+                    value: 'pagebreak',
+                    child: Row(children: [const Icon(Icons.insert_page_break_outlined, size: 18), const SizedBox(width: 10), const Text('Page break')]),
                   ),
                   PopupMenuItem(
                     key: const ValueKey('para-picture'),
