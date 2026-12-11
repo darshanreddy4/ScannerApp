@@ -19,6 +19,7 @@ import 'doc_template_store.dart';
 import 'docx_builder.dart';
 import 'docx_document.dart';
 import 'docx_edit_cubit.dart';
+import 'docx_paper.dart';
 import '../../../core/widgets/text.dart';
 import '../../../core/i18n/tr.dart';
 
@@ -40,9 +41,6 @@ class DocxEditPage extends StatelessWidget {
   );
 }
 
-const _ptToPx = 1.3;
-const _headingSizes = {0: 26.0, 1: 20.0, 2: 16.0, 3: 14.0};
-
 class _EditView extends StatefulWidget {
   const _EditView({required this.path, this.libraryId});
   final String path;
@@ -53,7 +51,14 @@ class _EditView extends StatefulWidget {
 }
 
 class _EditViewState extends State<_EditView> {
-  final _keys = <int, GlobalKey>{};
+  final _paperCtl = DocxPaperController();
+  final _paperKey = GlobalKey<DocxPaperState>();
+  final _viewportKey = GlobalKey();
+  final _scroll = ScrollController();
+  final _pointers = <int, Offset>{};
+  final _pinch = ValueNotifier<double>(1);
+  double? _pinchStart;
+  var _zoom = 1.0;
   final _findField = TextEditingController();
   final _replaceField = TextEditingController();
   final _findFocus = FocusNode();
@@ -66,38 +71,42 @@ class _EditViewState extends State<_EditView> {
     _findField.dispose();
     _replaceField.dispose();
     _findFocus.dispose();
+    _paperCtl.dispose();
+    _scroll.dispose();
+    _pinch.dispose();
     super.dispose();
   }
 
-  GlobalKey _keyFor(int index) => _keys.putIfAbsent(index, GlobalKey.new);
+  void _scrollTo(int paragraph) => _paperKey.currentState?.scrollTo(paragraph);
 
-  void _scrollTo(int paragraph) {
-    final ctx = _keys[paragraph]?.currentContext;
-    if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.3, duration: const Duration(milliseconds: 250));
+  /// Asks for a picture (from the phone or from Doculoom) and puts it in a paragraph below paragraph [index].
+  Future<void> _addPicture(int index) async {
+    final cubit = context.read<DocxEditCubit>();
+    _paperCtl.flush();
+    try {
+      final paths = await pickFilePaths(context, allowedExtensions: const ['jpg', 'jpeg', 'png']);
+      if (paths.isEmpty || !mounted) return;
+      final bytes = await File(paths.first).readAsBytes();
+      final info = img.findDecoderForData(bytes)?.startDecode(bytes);
+      if (info == null || !mounted) {
+        if (mounted) showMessage(context, 'That picture could not be added.');
+        return;
+      }
+      final created = cubit.addPicture(index, bytes, extension: p.extension(paths.first), pixelWidth: info.width, pixelHeight: info.height);
+      _paperCtl.selectPicture(created, 0);
+    } catch (_) {
+      if (mounted) showMessage(context, 'That picture could not be added.');
+    }
   }
 
-  Future<void> _edit(int index) async {
-    final cubit = context.read<DocxEditCubit>();
-    int? target = index;
-    while (target != null && mounted) {
-      final text = ValueNotifier<String>(cubit.paragraphText(target));
-      final result = await showModalBottomSheet<_SheetResult>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => BlocProvider.value(
-          value: cubit,
-          child: _ParagraphSheet(index: target!, text: text),
-        ),
-      );
-      if (mounted && !(result?.skipCommit ?? false)) cubit.commitText(target, text.value);
-      text.dispose();
-      target = result?.openNext;
-    }
+  double _spread() {
+    final points = _pointers.values.toList();
+    return points.length < 2 ? 0 : (points[0] - points[1]).distance;
   }
 
   Future<void> _save() async {
     final cubit = context.read<DocxEditCubit>();
+    _paperCtl.flush();
     final path = await cubit.export();
     if (path == null || !mounted) return;
     final name = cubit.fileName;
@@ -179,6 +188,7 @@ class _EditViewState extends State<_EditView> {
 
   Future<void> _headerFooter() async {
     final cubit = context.read<DocxEditCubit>();
+    _paperCtl.flush();
     final result = await showDialog<({String header, String footer, bool numbers})>(
       context: context,
       builder: (_) => _HeaderFooterDialog(initial: cubit.headerFooter),
@@ -248,13 +258,29 @@ class _EditViewState extends State<_EditView> {
                   key: const ValueKey('docx-undo'),
                   tooltip: tr('Undo'),
                   icon: const Icon(AppIcons.markUndo),
-                  onPressed: state.canUndo ? cubit.undo : null,
+                  onPressed: state.canUndo
+                      ? () {
+                          _paperCtl.flush();
+                          cubit.undo();
+                        }
+                      : null,
                 ),
                 IconButton(
                   key: const ValueKey('docx-redo'),
                   tooltip: tr('Redo'),
                   icon: const Icon(AppIcons.markRedo),
-                  onPressed: state.canRedo ? cubit.redo : null,
+                  onPressed: state.canRedo
+                      ? () {
+                          _paperCtl.flush();
+                          cubit.redo();
+                        }
+                      : null,
+                ),
+                IconButton(
+                  key: const ValueKey('docx-zoom'),
+                  tooltip: tr('Zoom'),
+                  icon: Icon(_zoom > 1 ? Icons.zoom_out : Icons.zoom_in),
+                  onPressed: state.loading ? null : () => setState(() => _zoom = _zoom < 1.4 ? 1.6 : (_zoom < 2 ? 2.4 : 1.0)),
                 ),
                 IconButton(
                   key: const ValueKey('docx-find-button'),
@@ -281,6 +307,7 @@ class _EditViewState extends State<_EditView> {
                   children: [
                     if (_finding) _findBar(state, cubit),
                     Expanded(child: _content(state)),
+                    _FormatBar(paper: _paperCtl, onPicture: _addPicture),
                   ],
                 ),
                 BusyOverlay(visible: state.busy, label: 'Saving'),
@@ -381,7 +408,12 @@ class _EditViewState extends State<_EditView> {
                     ),
                     TextButton(
                       key: const ValueKey('docx-replace-one'),
-                      onPressed: state.matches.isEmpty ? null : () => cubit.replaceCurrent(_replaceField.text),
+                      onPressed: state.matches.isEmpty
+                          ? null
+                          : () {
+                              _paperCtl.flush();
+                              cubit.replaceCurrent(_replaceField.text);
+                            },
                       child: const Text('Replace'),
                     ),
                     FilledButton(
@@ -390,6 +422,7 @@ class _EditViewState extends State<_EditView> {
                       onPressed: state.matches.isEmpty
                           ? null
                           : () {
+                              _paperCtl.flush();
                               final n = cubit.replaceAll(_replaceField.text);
                               showMessage(context, n == 1 ? 'Replaced 1 match' : 'Replaced $n matches');
                             },
@@ -419,144 +452,90 @@ class _EditViewState extends State<_EditView> {
       );
     }
     final cubit = context.read<DocxEditCubit>();
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: Container(
-            key: const ValueKey('docx-paper'),
-            width: double.infinity,
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 24, 20, 40),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(4),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8)],
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [..._blocks(state.blocks, state, cubit)]),
+    final layout = cubit.pageLayout;
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gutter = 8.0;
+        // The page is drawn as wide as the screen and scaled up by the zoom, so it reads like the page seen on a computer.
+        final k = (c.maxWidth - gutter * 2) / layout.widthPt * _zoom;
+        final paper = Container(
+          key: const ValueKey('docx-paper'),
+          width: layout.widthPt * k,
+          constraints: BoxConstraints(minHeight: layout.heightPt * k),
+          padding: EdgeInsets.fromLTRB(layout.left * k, layout.top * k, layout.right * k, layout.bottom * k),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8)],
           ),
-        ),
-      ),
-    );
-  }
-
-  Iterable<Widget> _blocks(List<DocBlock> blocks, DocxEditState state, DocxEditCubit cubit) sync* {
-    for (final b in blocks) {
-      switch (b) {
-        case ParaBlock():
-          yield _paragraph(b, state, cubit);
-        case TableBlock():
-          final columns = b.rows.fold<int>(1, (m, r) => r.length > m ? r.length : m);
-          yield Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Table(
-              border: TableBorder.all(color: const Color(0xFFB8C0CC)),
-              defaultVerticalAlignment: TableCellVerticalAlignment.top,
-              children: [
-                for (final row in b.rows)
-                  TableRow(
-                    children: [
-                      for (var c = 0; c < columns; c++)
-                        c < row.length
-                            ? Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [..._blocks(row[c], state, cubit)]),
-                              )
-                            : const SizedBox.shrink(),
-                    ],
-                  ),
-              ],
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+            child: DocxPaper(
+              key: _paperKey,
+              blocks: state.blocks,
+              scale: k,
+              controller: _paperCtl,
+              scroll: _scroll,
+              viewportKey: _viewportKey,
+              matches: state.matches,
+              current: state.current,
+              imageBytes: cubit.document.imageBytes,
             ),
-          );
-      }
-    }
-  }
-
-  Widget _paragraph(ParaBlock b, DocxEditState state, DocxEditCubit cubit) {
-    final ranges = <(int, int, bool)>[];
-    for (var i = 0; i < state.matches.length; i++) {
-      final m = state.matches[i];
-      if (m.paragraph == b.index) ranges.add((m.start, m.end, i == state.current));
-    }
-    final defaultSize = _headingSizes[b.headingLevel] ?? 11.0;
-    final children = <InlineSpan>[];
-    var at = 0;
-    for (final span in b.spans) {
-      final style = TextStyle(
-        fontSize: (span.sizePt ?? defaultSize) * _ptToPx,
-        fontWeight: span.bold || (b.headingLevel != null && span.sizePt == null) ? FontWeight.w700 : FontWeight.w400,
-        fontStyle: span.italic ? FontStyle.italic : FontStyle.normal,
-        color: span.color == null ? const Color(0xFF111111) : Color(span.color!),
-        decoration: TextDecoration.combine([if (span.underline) TextDecoration.underline, if (span.strike) TextDecoration.lineThrough]),
-        fontFamily: docxPreviewFamily(span.font),
-        height: 1.35,
-      );
-      // Split the stretch where a search match starts or ends.
-      final cuts = <int>{0, span.text.length};
-      for (final r in ranges) {
-        if (r.$1 > at && r.$1 < at + span.text.length) cuts.add(r.$1 - at);
-        if (r.$2 > at && r.$2 < at + span.text.length) cuts.add(r.$2 - at);
-      }
-      final sorted = cuts.toList()..sort();
-      for (var i = 0; i + 1 < sorted.length; i++) {
-        final from = sorted[i], to = sorted[i + 1];
-        final pos = at + from;
-        final hit = ranges.where((r) => pos >= r.$1 && pos < r.$2).firstOrNull;
-        children.add(
-          TextSpan(
-            text: span.text.substring(from, to).replaceAll('\t', '    '),
-            style: hit == null ? style : style.copyWith(backgroundColor: hit.$3 ? const Color(0x99FF6D00) : const Color(0x66FFC107)),
           ),
         );
-      }
-      at += span.text.length;
-    }
-    final align = switch (b.align) {
-      'center' => TextAlign.center,
-      'right' => TextAlign.end,
-      'both' => TextAlign.justify,
-      _ => TextAlign.start,
-    };
-    return KeyedSubtree(
-      key: _keyFor(b.index),
-      child: InkWell(
-        key: ValueKey('docx-para-${b.index}'),
-        onTap: () => _edit(b.index),
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(start: (b.indentPt * _ptToPx).clamp(0, 140), top: 3, bottom: 3),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 22),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (b.listLabel != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: Text(b.listLabel!, style: TextStyle(fontSize: 11 * _ptToPx, height: 1.35)),
+        return KeyedSubtree(
+          key: _viewportKey,
+          child: Listener(
+            onPointerDown: (e) {
+              _pointers[e.pointer] = e.position;
+              if (_pointers.length == 2) _pinchStart = _spread();
+            },
+            onPointerMove: (e) {
+              if (!_pointers.containsKey(e.pointer)) return;
+              _pointers[e.pointer] = e.position;
+              final start = _pinchStart;
+              if (_pointers.length == 2 && start != null && start > 0) _pinch.value = (_spread() / start).clamp(0.5, 4.0);
+            },
+            onPointerUp: _pointerGone,
+            onPointerCancel: _pointerGone,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: c.maxWidth),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(gutter),
+                      child: Column(
+                        children: [
+                          ValueListenableBuilder<double>(
+                            valueListenable: _pinch,
+                            builder: (_, f, child) => Transform.scale(scale: f, alignment: Alignment.topCenter, child: child),
+                            child: paper,
+                          ),
+                          const SizedBox(height: 160),
+                        ],
                       ),
-                    Expanded(
-                      child: Text.rich(TextSpan(children: children), textAlign: align),
-                    ),
-                  ],
-                ),
-              ),
-              for (final part in b.images)
-                if (cubit.document.imageBytes(part) case final bytes?)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Image.memory(bytes, height: 140, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()),
                     ),
                   ),
-            ],
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
+  }
+
+  /// Two fingers pulled apart or together change the zoom once they are lifted.
+  void _pointerGone(PointerEvent e) {
+    _pointers.remove(e.pointer);
+    if (_pointers.length < 2 && _pinchStart != null) {
+      _pinchStart = null;
+      final factor = _pinch.value;
+      _pinch.value = 1;
+      setState(() => _zoom = (_zoom * factor).clamp(1.0, 3.0));
+    }
   }
 }
 
@@ -580,304 +559,323 @@ const _sizes = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 
 /// Fonts offered in the picker; Word and other readers show them as named.
 const docxFonts = ['Calibri', 'Arial', 'Times New Roman', 'Cambria', 'Georgia', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Courier New', 'Consolas'];
 
-/// The closest family this device has, so serif and typewriter text look different while editing.
-String? docxPreviewFamily(String? font) {
-  final f = (font ?? '').toLowerCase();
-  if (f.contains('courier') || f.contains('consolas') || f.contains('mono')) return 'monospace';
-  if (f.contains('times') || f.contains('cambria') || f.contains('georgia') || f.contains('garamond')) return 'serif';
+ParaBlock? _paraBlockOf(List<DocBlock> blocks, int index) {
+  for (final b in blocks) {
+    if (b is ParaBlock && b.index == index) return b;
+    if (b is TableBlock) {
+      for (final row in b.rows) {
+        for (final cell in row) {
+          final found = _paraBlockOf(cell, index);
+          if (found != null) return found;
+        }
+      }
+    }
+  }
   return null;
 }
 
-/// How the paragraph sheet was left: [skipCommit] when the paragraph was deleted, [openNext] to go on with a new paragraph.
-class _SheetResult {
-  const _SheetResult({this.skipCommit = false, this.openNext});
-  final bool skipCommit;
-  final int? openNext;
-}
-
-/// The place where one paragraph is typed and its look is chosen.
-class _ParagraphSheet extends StatefulWidget {
-  const _ParagraphSheet({required this.index, required this.text});
-  final int index;
-  final ValueNotifier<String> text;
+/// The tools above the keyboard: the look of the words being typed and of the paragraph around them, or what can be done to a chosen picture.
+class _FormatBar extends StatelessWidget {
+  const _FormatBar({required this.paper, required this.onPicture});
+  final DocxPaperController paper;
+  final Future<void> Function(int index) onPicture;
 
   @override
-  State<_ParagraphSheet> createState() => _ParagraphSheetState();
-}
-
-class _ParagraphSheetState extends State<_ParagraphSheet> {
-  late final TextEditingController _controller = TextEditingController(text: widget.text.value)..addListener(_changed);
-
-  void _changed() {
-    widget.text.value = _controller.text;
-    setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  /// Types what is in the box into the document first, so the look is applied to the text that is shown.
-  void _apply(FormatChange change) {
-    final cubit = context.read<DocxEditCubit>();
-    final sel = _controller.selection;
-    cubit.commitText(widget.index, _controller.text);
-    final start = sel.isValid ? sel.start : 0, end = sel.isValid ? sel.end : 0;
-    cubit.format(widget.index, start, end, change);
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<DocxEditCubit, DocxEditState>(buildWhen: (a, b) => a.version != b.version, builder: (context, _) => _sheet(context));
-
-  /// Asks for a picture (from the phone or from Doculoom) and puts it in a paragraph below this one.
-  Future<void> _addPicture() async {
-    final cubit = context.read<DocxEditCubit>();
-    cubit.commitText(widget.index, _controller.text);
-    try {
-      final paths = await pickFilePaths(context, allowedExtensions: const ['jpg', 'jpeg', 'png']);
-      if (paths.isEmpty || !mounted) return;
-      final bytes = await File(paths.first).readAsBytes();
-      final info = img.findDecoderForData(bytes)?.startDecode(bytes);
-      if (info == null || !mounted) {
-        if (mounted) showMessage(context, 'That picture could not be added.');
-        return;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([paper, if (paper.text != null) paper.text!]),
+    builder: (context, _) {
+      final cubit = context.read<DocxEditCubit>();
+      Widget? bar;
+      if (paper.picture != null) {
+        bar = _pictureBar(context, cubit);
+      } else if (paper.focused != null && paper.text != null && paper.focused! < cubit.document.paragraphCount) {
+        bar = _textBar(context, cubit);
       }
-      cubit.addPicture(widget.index, bytes, extension: p.extension(paths.first), pixelWidth: info.width, pixelHeight: info.height);
-      Navigator.pop(context, const _SheetResult(skipCommit: true));
-    } catch (_) {
-      if (mounted) showMessage(context, 'That picture could not be added.');
-    }
+      if (bar == null) return const SizedBox.shrink();
+      return Material(
+        key: const ValueKey('docx-format-bar'),
+        elevation: 8,
+        color: Colors.white,
+        child: SafeArea(top: false, child: ExcludeFocus(child: bar)),
+      );
+    },
+  );
+
+  Widget _pictureBar(BuildContext context, DocxEditCubit cubit) {
+    final sel = paper.picture!;
+    final block = _paraBlockOf(cubit.state.blocks, sel.para);
+    if (block == null || sel.ordinal >= block.pictures.length) return const SizedBox.shrink();
+    final pic = block.pictures[sel.ordinal];
+    Widget align(String name, IconData icon) => IconButton(
+      key: ValueKey('pic-align-$name'),
+      tooltip: 'Align $name',
+      style: IconButton.styleFrom(
+        backgroundColor: block.align == name ? AppColors.primarySoft : null,
+        foregroundColor: block.align == name ? AppColors.primary : AppColors.ink,
+      ),
+      icon: Icon(icon, size: 20),
+      onPressed: () => cubit.setAlign(sel.para, name),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  align('left', AppIcons.alignLeft),
+                  align('center', AppIcons.alignCenter),
+                  align('right', AppIcons.alignRight),
+                  IconButton(
+                    key: const ValueKey('pic-smaller'),
+                    tooltip: tr('Smaller'),
+                    icon: const Icon(Icons.remove_circle_outline, size: 22),
+                    onPressed: () => cubit.resizePicture(sel.para, sel.ordinal, pic.widthPt * 0.85),
+                  ),
+                  IconButton(
+                    key: const ValueKey('pic-larger'),
+                    tooltip: tr('Larger'),
+                    icon: const Icon(Icons.add_circle_outline, size: 22),
+                    onPressed: () => cubit.resizePicture(sel.para, sel.ordinal, pic.widthPt * 1.15),
+                  ),
+                  IconButton(
+                    key: const ValueKey('pic-delete'),
+                    tooltip: tr('Delete'),
+                    color: AppColors.danger,
+                    icon: const Icon(AppIcons.delete, size: 20),
+                    onPressed: () {
+                      cubit.deletePicture(sel.para, sel.ordinal);
+                      paper.release();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          FilledButton(
+            key: const ValueKey('pic-done'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: paper.clearPicture,
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget _sheet(BuildContext context) {
-    final cubit = context.read<DocxEditCubit>();
-    final sel = _controller.selection;
-    final start = sel.isValid ? sel.start : 0, end = sel.isValid ? sel.end : 0;
-    // The look shown is that of the text in the document, which matches the box once the typing is committed.
-    final modelLength = cubit.paragraphText(widget.index).length;
-    final fmt = cubit.formatOf(widget.index, start.clamp(0, modelLength), end.clamp(0, modelLength));
+  Widget _textBar(BuildContext context, DocxEditCubit cubit) {
+    final index = paper.focused!;
+    final ctl = paper.text!;
+    final modelLength = cubit.paragraphText(index).length;
+    final fmt = cubit.formatOf(index, ctl.start.clamp(0, modelLength), ctl.end.clamp(0, modelLength));
+    // The words typed so far go into the document first, so the look is applied to the text that is shown.
+    void apply(FormatChange change) {
+      paper.flush();
+      cubit.format(index, ctl.start, ctl.end, change);
+    }
+
+    void paragraph(void Function() change) {
+      paper.flush();
+      change();
+    }
+
     Widget toggle(Key key, IconData icon, String tip, bool? on, FormatChange Function(bool) change) => IconButton(
       key: key,
       tooltip: tip,
       isSelected: on == true,
       style: IconButton.styleFrom(backgroundColor: on == true ? AppColors.primarySoft : null, foregroundColor: on == true ? AppColors.primary : AppColors.ink),
       icon: Icon(icon, size: 20),
-      onPressed: () => _apply(change(on != true)),
+      onPressed: () => apply(change(on != true)),
     );
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final list = cubit.listOf(index);
+    Widget listButton(String key, IconData icon, String tip, DocList kind) => IconButton(
+      key: ValueKey(key),
+      tooltip: tr(tip),
+      style: IconButton.styleFrom(
+        backgroundColor: list == kind ? AppColors.primarySoft : null,
+        foregroundColor: list == kind ? AppColors.primary : AppColors.ink,
+      ),
+      icon: Icon(icon, size: 20),
+      onPressed: () => paragraph(() => cubit.setList(index, list == kind ? DocList.none : kind)),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.sm, 4, AppSpacing.sm, 0),
+          child: Row(
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final s in const [
-                      (DocStyle.normal, 'Normal'),
-                      (DocStyle.title, 'Title'),
-                      (DocStyle.heading1, 'Heading 1'),
-                      (DocStyle.heading2, 'Heading 2'),
-                      (DocStyle.heading3, 'Heading 3'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 6),
-                        child: ChoiceChip(
-                          key: ValueKey('style-${s.$1.id}'),
-                          label: Text(s.$2),
-                          selected: cubit.styleOf(widget.index) == s.$1,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (_) {
-                            cubit.commitText(widget.index, _controller.text);
-                            cubit.setStyle(widget.index, s.$1);
-                          },
-                        ),
-                      ),
-                    IconButton(
-                      key: const ValueKey('list-bullet'),
-                      tooltip: tr('Bullet list'),
-                      style: IconButton.styleFrom(
-                        backgroundColor: cubit.listOf(widget.index) == DocList.bullet ? AppColors.primarySoft : null,
-                        foregroundColor: cubit.listOf(widget.index) == DocList.bullet ? AppColors.primary : AppColors.ink,
-                      ),
-                      icon: const Icon(AppIcons.listBullet, size: 20),
-                      onPressed: () {
-                        cubit.commitText(widget.index, _controller.text);
-                        cubit.setList(widget.index, cubit.listOf(widget.index) == DocList.bullet ? DocList.none : DocList.bullet);
-                      },
-                    ),
-                    IconButton(
-                      key: const ValueKey('list-number'),
-                      tooltip: tr('Numbered list'),
-                      style: IconButton.styleFrom(
-                        backgroundColor: cubit.listOf(widget.index) == DocList.number ? AppColors.primarySoft : null,
-                        foregroundColor: cubit.listOf(widget.index) == DocList.number ? AppColors.primary : AppColors.ink,
-                      ),
-                      icon: const Icon(AppIcons.listNumbered, size: 20),
-                      onPressed: () {
-                        cubit.commitText(widget.index, _controller.text);
-                        cubit.setList(widget.index, cubit.listOf(widget.index) == DocList.number ? DocList.none : DocList.number);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              TextField(
-                key: const ValueKey('docx-paragraph-field'),
-                controller: _controller,
-                autofocus: true,
-                minLines: 2,
-                maxLines: 6,
-                keyboardType: TextInputType.multiline,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(hintText: tr('Type here')),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    toggle(const ValueKey('fmt-bold'), AppIcons.bold, 'Bold', fmt.bold, (on) => FormatChange(bold: on)),
-                    toggle(const ValueKey('fmt-italic'), AppIcons.italic, 'Italic', fmt.italic, (on) => FormatChange(italic: on)),
-                    toggle(const ValueKey('fmt-underline'), AppIcons.underline, 'Underline', fmt.underline, (on) => FormatChange(underline: on)),
-                    PopupMenuButton<String>(
-                      key: const ValueKey('fmt-font'),
-                      tooltip: tr('Font'),
-                      onSelected: (v) => _apply(FormatChange(font: v)),
-                      itemBuilder: (_) => [
-                        for (final f in docxFonts)
-                          PopupMenuItem(
-                            value: f,
-                            child: Text(f, style: TextStyle(fontFamily: docxPreviewFamily(f), fontWeight: fmt.font == f ? FontWeight.w800 : FontWeight.w400)),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final s in const [
+                        (DocStyle.normal, 'Normal'),
+                        (DocStyle.title, 'Title'),
+                        (DocStyle.heading1, 'Heading 1'),
+                        (DocStyle.heading2, 'Heading 2'),
+                        (DocStyle.heading3, 'Heading 3'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 6),
+                          child: ChoiceChip(
+                            key: ValueKey('style-${s.$1.id}'),
+                            label: Text(s.$2),
+                            selected: cubit.styleOf(index) == s.$1,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) => paragraph(() => cubit.setStyle(index, s.$1)),
                           ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.font_download_outlined, size: 20),
-                            const SizedBox(width: 4),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 90),
-                              child: Text(fmt.font ?? '-', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-                            ),
-                          ],
                         ),
-                      ),
-                    ),
-                    PopupMenuButton<double>(
-                      key: const ValueKey('fmt-size'),
-                      tooltip: tr('Text size'),
-                      onSelected: (v) => _apply(FormatChange(sizePt: v)),
-                      itemBuilder: (_) => [for (final s in _sizes) PopupMenuItem(value: s, child: Text('${s.round()}'))],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                        child: Row(
-                          children: [
-                            const Icon(AppIcons.fontSize, size: 20),
-                            const SizedBox(width: 4),
-                            Text(fmt.sizePt == null ? '-' : '${fmt.sizePt!.round()}'),
-                          ],
-                        ),
-                      ),
-                    ),
-                    PopupMenuButton<int>(
-                      key: const ValueKey('fmt-color'),
-                      tooltip: tr('Text colour'),
-                      onSelected: (v) => _apply(v == -1 ? const FormatChange(clearColor: true) : FormatChange(color: v)),
-                      itemBuilder: (_) => [
-                        const PopupMenuItem<int>(value: -1, child: Text('Automatic')),
-                        for (final c in _textColors)
-                          PopupMenuItem<int>(
-                            value: c,
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 22,
-                                  height: 22,
-                                  decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                        child: Icon(AppIcons.textColor, size: 20, color: fmt.color == null ? AppColors.ink : Color(fmt.color!)),
-                      ),
-                    ),
-                    for (final a in const [('left', AppIcons.alignLeft), ('center', AppIcons.alignCenter), ('right', AppIcons.alignRight)])
-                      IconButton(
-                        key: ValueKey('align-${a.$1}'),
-                        tooltip: 'Align ${a.$1}',
-                        style: IconButton.styleFrom(
-                          backgroundColor: fmt.align == a.$1 ? AppColors.primarySoft : null,
-                          foregroundColor: fmt.align == a.$1 ? AppColors.primary : AppColors.ink,
-                        ),
-                        icon: Icon(a.$2, size: 20),
-                        onPressed: () {
-                          cubit.commitText(widget.index, _controller.text);
-                          cubit.setAlign(widget.index, a.$1);
-                        },
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      children: [
-                        TextButton.icon(
-                          key: const ValueKey('para-add'),
-                          onPressed: () {
-                            cubit.commitText(widget.index, _controller.text);
-                            final created = cubit.addAfter(widget.index);
-                            Navigator.pop(context, _SheetResult(skipCommit: true, openNext: created));
-                          },
-                          icon: const Icon(AppIcons.add, size: 18),
-                          label: const Text('Add below'),
-                        ),
-                        TextButton.icon(
-                          key: const ValueKey('para-picture'),
-                          onPressed: _addPicture,
-                          icon: const Icon(AppIcons.gallery, size: 18),
-                          label: const Text('Picture below'),
-                        ),
-                        TextButton.icon(
-                          key: const ValueKey('para-delete'),
-                          onPressed: () {
-                            cubit.delete(widget.index);
-                            Navigator.pop(context, const _SheetResult(skipCommit: true));
-                          },
-                          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                          icon: const Icon(AppIcons.delete, size: 18),
-                          label: const Text('Delete'),
-                        ),
-                      ],
-                    ),
+                      listButton('list-bullet', AppIcons.listBullet, 'Bullet list', DocList.bullet),
+                      listButton('list-number', AppIcons.listNumbered, 'Numbered list', DocList.number),
+                    ],
                   ),
-                  FilledButton(
-                    key: const ValueKey('para-done'),
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Done'),
+                ),
+              ),
+              PopupMenuButton<String>(
+                key: const ValueKey('para-more'),
+                tooltip: tr('More'),
+                icon: const Icon(Icons.more_vert),
+                onSelected: (v) {
+                  switch (v) {
+                    case 'add':
+                      paper.flush();
+                      paper.focus(cubit.addAfter(index), commit: false);
+                    case 'picture':
+                      onPicture(index);
+                    case 'delete':
+                      cubit.delete(index);
+                      paper.release();
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    key: const ValueKey('para-add'),
+                    value: 'add',
+                    child: Row(children: [const Icon(AppIcons.add, size: 18), const SizedBox(width: 10), const Text('Add below')]),
+                  ),
+                  PopupMenuItem(
+                    key: const ValueKey('para-picture'),
+                    value: 'picture',
+                    child: Row(children: [const Icon(AppIcons.gallery, size: 18), const SizedBox(width: 10), const Text('Picture below')]),
+                  ),
+                  PopupMenuItem(
+                    key: const ValueKey('para-delete'),
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        const Icon(AppIcons.delete, size: 18, color: AppColors.danger),
+                        const SizedBox(width: 10),
+                        Text('Delete', style: const TextStyle(color: AppColors.danger)),
+                      ],
+                    ),
                   ),
                 ],
+              ),
+              FilledButton(
+                key: const ValueKey('para-done'),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                onPressed: () {
+                  paper.blur();
+                  FocusManager.instance.primaryFocus?.unfocus();
+                },
+                child: const Text('Done'),
               ),
             ],
           ),
         ),
-      ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: Row(
+            children: [
+              toggle(const ValueKey('fmt-bold'), AppIcons.bold, 'Bold', fmt.bold, (on) => FormatChange(bold: on)),
+              toggle(const ValueKey('fmt-italic'), AppIcons.italic, 'Italic', fmt.italic, (on) => FormatChange(italic: on)),
+              toggle(const ValueKey('fmt-underline'), AppIcons.underline, 'Underline', fmt.underline, (on) => FormatChange(underline: on)),
+              PopupMenuButton<String>(
+                key: const ValueKey('fmt-font'),
+                tooltip: tr('Font'),
+                onSelected: (v) => apply(FormatChange(font: v)),
+                itemBuilder: (_) => [
+                  for (final f in docxFonts)
+                    PopupMenuItem(
+                      value: f,
+                      child: Text(
+                        f,
+                        style: TextStyle(fontFamily: docxPreviewFamily(f), fontWeight: fmt.font == f ? FontWeight.w800 : FontWeight.w400),
+                      ),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.font_download_outlined, size: 20),
+                      const SizedBox(width: 4),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 90),
+                        child: Text(fmt.font ?? '-', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              PopupMenuButton<double>(
+                key: const ValueKey('fmt-size'),
+                tooltip: tr('Text size'),
+                onSelected: (v) => apply(FormatChange(sizePt: v)),
+                itemBuilder: (_) => [for (final s in _sizes) PopupMenuItem(value: s, child: Text('${s.round()}'))],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                  child: Row(
+                    children: [const Icon(AppIcons.fontSize, size: 20), const SizedBox(width: 4), Text(fmt.sizePt == null ? '-' : '${fmt.sizePt!.round()}')],
+                  ),
+                ),
+              ),
+              PopupMenuButton<int>(
+                key: const ValueKey('fmt-color'),
+                tooltip: tr('Text colour'),
+                onSelected: (v) => apply(v == -1 ? const FormatChange(clearColor: true) : FormatChange(color: v)),
+                itemBuilder: (_) => [
+                  const PopupMenuItem<int>(value: -1, child: Text('Automatic')),
+                  for (final c in _textColors)
+                    PopupMenuItem<int>(
+                      value: c,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                  child: Icon(AppIcons.textColor, size: 20, color: fmt.color == null ? AppColors.ink : Color(fmt.color!)),
+                ),
+              ),
+              for (final a in const [('left', AppIcons.alignLeft), ('center', AppIcons.alignCenter), ('right', AppIcons.alignRight)])
+                IconButton(
+                  key: ValueKey('align-${a.$1}'),
+                  tooltip: 'Align ${a.$1}',
+                  style: IconButton.styleFrom(
+                    backgroundColor: fmt.align == a.$1 ? AppColors.primarySoft : null,
+                    foregroundColor: fmt.align == a.$1 ? AppColors.primary : AppColors.ink,
+                  ),
+                  icon: Icon(a.$2, size: 20),
+                  onPressed: () => paragraph(() => cubit.setAlign(index, a.$1)),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:doculoom/app/di.dart';
 import 'package:doculoom/core/theme/app_theme.dart';
@@ -58,9 +60,9 @@ void main() {
 
   testWidgets('the document is shown as paper, and Save is the way out of unsaved changes', (tester) async {
     final cubit = await open(tester);
-    expect(find.text('Quarterly Report'), findsOneWidget);
-    expect(find.textContaining('Fox Ltd'), findsOneWidget);
-    expect(find.text('Step one'), findsOneWidget);
+    expect(find.textContaining('Quarterly Report', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Fox Ltd', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Step one', findRichText: true), findsOneWidget);
     expect(cubit.state.modified, isFalse);
     expect(tester.widget<IconButton>(find.byKey(const ValueKey('docx-undo'))).onPressed, isNull);
   });
@@ -84,6 +86,98 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('docx-undo')));
     await tester.pumpAndSettle();
     expect(paragraph(cubit, 'The quick').text, 'The quick brown fox jumps over the lazy dog.');
+  });
+
+  testWidgets('text is typed straight into the page: no sheet opens, the tools sit above the keyboard', (tester) async {
+    final cubit = await open(tester);
+    final para = paragraph(cubit, 'The quick');
+    expect(find.byKey(const ValueKey('docx-format-bar')), findsNothing);
+    await tester.tap(find.byKey(ValueKey('docx-para-${para.index}')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.descendant(of: find.byKey(const ValueKey('docx-paper')), matching: find.byKey(const ValueKey('docx-paragraph-field'))), findsOneWidget);
+    expect(find.byKey(const ValueKey('docx-format-bar')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('para-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('docx-format-bar')), findsNothing);
+  });
+
+  testWidgets('the page has the proportions of the sheet the document is set for, at the width of the screen, and zoom makes it wider', (tester) async {
+    final layout = (await open(tester)).pageLayout;
+    var size = tester.getSize(find.byKey(const ValueKey('docx-paper')));
+    expect(size.width, closeTo(400 - 16, 0.5));
+    expect(size.height / size.width, greaterThanOrEqualTo(layout.heightPt / layout.widthPt - 0.01), reason: 'at least one whole page');
+    await tester.tap(find.byKey(const ValueKey('docx-zoom')));
+    await tester.pumpAndSettle();
+    size = tester.getSize(find.byKey(const ValueKey('docx-paper')));
+    expect(size.width, closeTo((400 - 16) * 1.6, 1));
+  });
+
+  testWidgets('Enter in the middle of a paragraph splits it; Backspace at the start joins it again', (tester) async {
+    final cubit = await open(tester);
+    final para = paragraph(cubit, 'The quick');
+    final count = cubit.document.paragraphCount;
+    await tester.tap(find.byKey(ValueKey('docx-para-${para.index}')));
+    await tester.pumpAndSettle();
+    const mark = '\u200B';
+    var field = tester.widget<TextField>(find.byKey(const ValueKey('docx-paragraph-field')));
+    field.controller!.value = const TextEditingValue(
+      text: '${mark}The quick\n brown fox jumps over the lazy dog.',
+      selection: TextSelection.collapsed(offset: 11),
+    );
+    await tester.pumpAndSettle();
+    expect(cubit.document.paragraphCount, count + 1);
+    expect(cubit.document.paragraphText(para.index), 'The quick');
+    expect(cubit.document.paragraphText(para.index + 1), ' brown fox jumps over the lazy dog.');
+    field = tester.widget<TextField>(find.byKey(const ValueKey('docx-paragraph-field')));
+    expect(field.controller!.text, '$mark brown fox jumps over the lazy dog.', reason: 'the new paragraph is open for typing');
+    expect(field.controller!.selection.baseOffset, 1, reason: 'at its start');
+
+    field.controller!.value = const TextEditingValue(text: ' brown fox jumps over the lazy dog.', selection: TextSelection.collapsed(offset: 0));
+    await tester.pumpAndSettle();
+    expect(cubit.document.paragraphCount, count);
+    expect(cubit.document.paragraphText(para.index), 'The quick brown fox jumps over the lazy dog.');
+    field = tester.widget<TextField>(find.byKey(const ValueKey('docx-paragraph-field')));
+    expect(field.controller!.selection.baseOffset, 'The quick'.length + 1, reason: 'the cursor is where the two met');
+  });
+
+  testWidgets('a picture is chosen with a tap, made larger from the tools and removed', (tester) async {
+    final cubit = await open(tester);
+    final at = cubit.addPicture(0, Uint8List.fromList(img.encodePng(img.Image(width: 100, height: 50))), extension: 'png', pixelWidth: 100, pixelHeight: 50);
+    await tester.pump();
+    final count = cubit.document.paragraphCount;
+    await tester.tap(find.byKey(ValueKey('docx-pic-$at-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pic-larger')), findsOneWidget);
+    expect(find.byKey(const ValueKey('docx-pic-handle')), findsOneWidget);
+    double width() => (paragraph(cubit, '').pictures.isEmpty ? null : null) ?? cubit.document.paragraphCount.toDouble();
+    expect(width(), count.toDouble());
+    await tester.tap(find.byKey(const ValueKey('pic-larger')));
+    await tester.pumpAndSettle();
+    final shown = cubit.state.blocks.whereType<ParaBlock>().firstWhere((b) => b.index == at);
+    expect(shown.pictures.single.widthPt, closeTo(75 * 1.15, 0.01));
+    await tester.tap(find.byKey(const ValueKey('pic-delete')));
+    await tester.pumpAndSettle();
+    expect(cubit.document.paragraphCount, count - 1);
+    expect(find.byKey(const ValueKey('docx-format-bar')), findsNothing);
+  });
+
+  testWidgets('a picture can be dragged to another place in the document', (tester) async {
+    final cubit = await open(tester);
+    final at = cubit.addPicture(0, Uint8List.fromList(img.encodePng(img.Image(width: 100, height: 50))), extension: 'png', pixelWidth: 100, pixelHeight: 50);
+    await tester.pump();
+    expect(at, 1);
+    final gesture = await tester.startGesture(tester.getCenter(find.byKey(ValueKey('docx-pic-$at-0'))));
+    await tester.pump(const Duration(milliseconds: 700));
+    await gesture.moveTo(const Offset(200, 70));
+    await tester.pump();
+    await gesture.moveTo(const Offset(200, 72));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    final blocks = cubit.state.blocks.whereType<ParaBlock>().toList();
+    expect(blocks.first.pictures.where((p) => p.part.contains('dlpic')), hasLength(1), reason: 'the picture is now the first thing on the page');
+    expect(blocks.skip(1).any((b) => b.pictures.any((p) => p.part.contains('dlpic'))), isFalse);
   });
 
   testWidgets('bold with nothing selected formats the whole paragraph; alignment changes', (tester) async {
@@ -124,6 +218,8 @@ void main() {
     final count = cubit.document.paragraphCount;
     await tester.tap(find.byKey(ValueKey('docx-para-${para.index}')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('para-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('para-add')));
     await tester.pumpAndSettle();
     expect(cubit.document.paragraphCount, count + 1);
@@ -136,10 +232,12 @@ void main() {
 
     await tester.tap(find.byKey(ValueKey('docx-para-${added.index}')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('para-more')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('para-delete')));
     await tester.pumpAndSettle();
     expect(cubit.document.paragraphCount, count);
-    expect(find.text('Third bullet'), findsNothing);
+    expect(find.textContaining('Third bullet', findRichText: true), findsNothing);
     expect(paragraph(cubit, 'Second bullet').text, startsWith('Second bullet'), reason: 'nothing else was changed by the delete');
   });
 

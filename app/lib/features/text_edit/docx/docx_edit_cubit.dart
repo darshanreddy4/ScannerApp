@@ -176,6 +176,42 @@ class DocxEditCubit extends Cubit<DocxEditState> {
 
   void delete(int index) => _run(() => _doc!.deleteParagraph(index));
 
+  PageLayout get pageLayout => _doc!.pageLayout;
+
+  /// Enter in paragraph [index] at [offset]: the text after it moves to a new paragraph, whose index is returned. Enter in an empty list
+  /// item ends the list instead and returns the same index.
+  int pressEnter(int index, int offset) {
+    if (_doc!.listKindOf(index) != DocList.none && _doc!.paragraphText(index).isEmpty) {
+      setList(index, DocList.none);
+      return index;
+    }
+    var created = index + 1;
+    _run(() => created = _doc!.splitParagraph(index, offset));
+    return created;
+  }
+
+  /// Backspace at the start of paragraph [index]: a list item first loses its bullet, anything else joins the paragraph before it.
+  /// Returns where the cursor goes, or null when nothing could be done.
+  ({int index, int offset})? backspaceAtStart(int index) {
+    if (_doc!.listKindOf(index) != DocList.none) {
+      setList(index, DocList.none);
+      return (index: index, offset: 0);
+    }
+    ({int index, int offset})? joined;
+    if (index > 0) _run(() => joined = _doc!.mergeWithPrevious(index));
+    return joined;
+  }
+
+  void resizePicture(int index, int ordinal, double widthPt) => _run(() => _doc!.resizePicture(index, ordinal, widthPt));
+  void deletePicture(int index, int ordinal) => _run(() => _doc!.deletePicture(index, ordinal));
+
+  /// Moves a picture into its own paragraph after paragraph [afterIndex] (-1 for the top); returns the new paragraph.
+  int? movePicture(int index, int ordinal, int afterIndex) {
+    int? moved;
+    _run(() => moved = _doc!.movePicture(index, ordinal, afterIndex));
+    return moved;
+  }
+
   /// Adds a picture in its own paragraph after [index]; returns where it is.
   int addPicture(int index, Uint8List bytes, {required String extension, required int pixelWidth, required int pixelHeight}) {
     var created = index + 1;

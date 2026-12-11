@@ -37,6 +37,27 @@ sealed class DocBlock {
   const DocBlock();
 }
 
+/// The size of a page and its margins, in points (1/72 inch).
+class PageLayout {
+  const PageLayout({this.widthPt = 595.3, this.heightPt = 841.9, this.left = 72, this.right = 72, this.top = 72, this.bottom = 72});
+  final double widthPt;
+  final double heightPt;
+  final double left;
+  final double right;
+  final double top;
+  final double bottom;
+
+  double get textWidthPt => widthPt - left - right;
+}
+
+/// A picture in a paragraph, with the size it has on the page.
+class PicBlock {
+  const PicBlock({required this.part, required this.widthPt, required this.heightPt});
+  final String part;
+  final double widthPt;
+  final double heightPt;
+}
+
 class ParaBlock extends DocBlock {
   const ParaBlock({
     required this.index,
@@ -47,7 +68,33 @@ class ParaBlock extends DocBlock {
     required this.listLabel,
     required this.indentPt,
     required this.images,
+    this.pictures = const [],
+    this.spaceBeforePt = 0,
+    this.spaceAfterPt = 0,
+    this.lineMultiple = 1.0,
+    this.lineHeightPt,
+    this.firstLinePt = 0,
+    this.rightIndentPt = 0,
+    this.styleId = '',
+    this.contextual = false,
   });
+
+  /// The pictures of the paragraph with their sizes, in the same order as [images].
+  final List<PicBlock> pictures;
+  final double spaceBeforePt;
+  final double spaceAfterPt;
+
+  /// Line spacing as a multiple of a single line, unless [lineHeightPt] fixes the height.
+  final double lineMultiple;
+  final double? lineHeightPt;
+
+  /// Extra indent of the first line; negative for a hanging indent.
+  final double firstLinePt;
+  final double rightIndentPt;
+  final String styleId;
+
+  /// Space between paragraphs of the same style is left out.
+  final bool contextual;
 
   /// Position of the paragraph among all paragraphs of the document, in reading order.
   final int index;
@@ -129,6 +176,17 @@ class _Fmt {
     ..font = font;
 }
 
+class _PProps {
+  double before = 0;
+  double after = 0;
+  double line = 240;
+  String lineRule = 'auto';
+  double left = 0;
+  double right = 0;
+  double firstLine = 0;
+  bool contextual = false;
+}
+
 class _StyleDef {
   _StyleDef({required this.id, required this.type, this.name, this.basedOn, this.rPr, this.pPr, this.isDefault = false});
   final String id;
@@ -173,6 +231,7 @@ class DocxDocument {
   late List<XmlElement> _paras;
   Map<String, _StyleDef>? _styles;
   XmlElement? _docDefaults;
+  XmlElement? _docDefaultsP;
   Map<String, String>? _rels;
 
   // Parts that this class may change besides the body; they are written back only when touched.
@@ -389,6 +448,8 @@ class DocxDocument {
         for (final c in doc.rootElement.childElements) {
           if (_is(c, 'docDefaults')) {
             _docDefaults = _child(_child(c, 'rPrDefault') ?? c, 'rPr');
+            final pDefault = _child(c, 'pPrDefault');
+            _docDefaultsP = pDefault == null ? null : _child(pDefault, 'pPr');
           } else if (_is(c, 'style')) {
             final id = _attr(c, 'styleId');
             if (id.isEmpty) continue;
@@ -541,6 +602,7 @@ class DocxDocument {
     final spans = <RunSpan>[];
     final text = StringBuffer();
     final images = <String>[];
+    final pictures = <PicBlock>[];
     for (final r in _runsOf(p)) {
       final t = _runText(r);
       final f = _runFormat(base, r);
@@ -548,30 +610,132 @@ class DocxDocument {
         text.write(t);
         spans.add(RunSpan(t, bold: f.bold, italic: f.italic, underline: f.underline, strike: f.strike, color: f.color, sizePt: f.size, font: f.font));
       }
-      for (final blip in r.descendantElements.where((e) => e.name.local == 'blip')) {
-        final id = blip.attributes.where((a) => a.name.local == 'embed').map((a) => a.value).firstOrNull;
-        final target = id == null ? null : _relTargets()[id];
-        if (target != null) images.add(target);
-      }
+    }
+    for (final blip in _blipsOf(p)) {
+      final target = _relTargets()[_embedOf(blip)]!;
+      images.add(target);
+      final size = _pictureSize(blip);
+      pictures.add(PicBlock(part: target, widthPt: size.$1, heightPt: size.$2));
     }
     final pPr = _child(p, 'pPr');
     final styleId = pPr == null || _child(pPr, 'pStyle') == null ? '' : _attr(_child(pPr, 'pStyle')!, 'val');
     final heading = _headingLevel(styleId);
-    var indent = 0.0;
-    final ind = pPr == null ? null : _child(pPr, 'ind');
-    if (ind != null) {
-      indent = (double.tryParse(_attr(ind, 'left')) ?? double.tryParse(_attr(ind, 'start')) ?? 0) / 20;
+    final props = _paraProps(p);
+    final label = _listLabel(p, counters);
+    var left = props.left, first = props.firstLine;
+    // A list item without an indent of its own sits where Word puts the first level.
+    if (label != null && left == 0) {
+      left = 36;
+      first = -18;
     }
+    final auto = props.lineRule == 'auto';
     return ParaBlock(
       index: index,
       text: text.toString(),
       spans: spans,
       align: _alignOf(p),
       headingLevel: heading,
-      listLabel: _listLabel(p, counters),
-      indentPt: indent,
+      listLabel: label,
+      indentPt: left,
       images: images,
+      pictures: pictures,
+      spaceBeforePt: props.before,
+      spaceAfterPt: props.after,
+      lineMultiple: auto ? props.line / 240 : 1.0,
+      lineHeightPt: auto ? null : props.line / 20,
+      firstLinePt: first,
+      rightIndentPt: props.right,
+      styleId: styleId,
+      contextual: props.contextual,
     );
+  }
+
+  void _applyPPr(_PProps f, XmlElement? pPr) {
+    if (pPr == null) return;
+    final sp = _child(pPr, 'spacing');
+    if (sp != null) {
+      final before = double.tryParse(_attr(sp, 'before')), after = double.tryParse(_attr(sp, 'after')), line = double.tryParse(_attr(sp, 'line'));
+      if (before != null) f.before = before / 20;
+      if (after != null) f.after = after / 20;
+      if (line != null) f.line = line;
+      final rule = _attr(sp, 'lineRule');
+      if (rule.isNotEmpty) f.lineRule = rule;
+    }
+    final ind = _child(pPr, 'ind');
+    if (ind != null) {
+      final left = double.tryParse(_attr(ind, 'left')) ?? double.tryParse(_attr(ind, 'start'));
+      final right = double.tryParse(_attr(ind, 'right')) ?? double.tryParse(_attr(ind, 'end'));
+      final firstLine = double.tryParse(_attr(ind, 'firstLine')), hanging = double.tryParse(_attr(ind, 'hanging'));
+      if (left != null) f.left = left / 20;
+      if (right != null) f.right = right / 20;
+      if (hanging != null) {
+        f.firstLine = -hanging / 20;
+      } else if (firstLine != null) {
+        f.firstLine = firstLine / 20;
+      }
+    }
+    final contextual = _child(pPr, 'contextualSpacing');
+    if (contextual != null) f.contextual = _on(contextual);
+  }
+
+  /// Spacing and indents of a paragraph as Word works them out: document defaults, then the style, then the paragraph itself.
+  _PProps _paraProps(XmlElement p) {
+    _loadStyles();
+    final f = _PProps();
+    _applyPPr(f, _docDefaultsP);
+    final pPr = _child(p, 'pPr');
+    final styleId = pPr == null || _child(pPr, 'pStyle') == null ? null : _attr(_child(pPr, 'pStyle')!, 'val');
+    final defaultPara = _styles!.values.where((s) => s.type == 'paragraph' && s.isDefault).firstOrNull;
+    for (final s in [..._chain(defaultPara?.id), if (styleId != null && styleId != defaultPara?.id) ..._chain(styleId)]) {
+      _applyPPr(f, s.pPr);
+    }
+    _applyPPr(f, pPr);
+    return f;
+  }
+
+  /// The page size and margins of the last section, which is the one the body ends with.
+  PageLayout get pageLayout {
+    final sect = _sectPr;
+    if (sect == null) return const PageLayout();
+    final size = _child(sect, 'pgSz'), margin = _child(sect, 'pgMar');
+    double pt(XmlElement? e, String name, double fallback) => e == null ? fallback : (double.tryParse(_attr(e, name)) ?? fallback * 20) / 20;
+    final width = pt(size, 'w', 595.3), height = pt(size, 'h', 841.9);
+    final left = pt(margin, 'left', 72), right = pt(margin, 'right', 72);
+    // A page with no room for text is given the usual margins instead.
+    final sane = width - left - right >= 100;
+    return PageLayout(
+      widthPt: width < 100 ? 595.3 : width,
+      heightPt: height < 100 ? 841.9 : height,
+      left: sane ? left : 72,
+      right: sane ? right : 72,
+      top: pt(margin, 'top', 72),
+      bottom: pt(margin, 'bottom', 72),
+    );
+  }
+
+  String _embedOf(XmlElement blip) => blip.attributes.where((a) => a.name.local == 'embed').map((a) => a.value).firstOrNull ?? '';
+
+  /// The pictures of a paragraph that can be shown, in reading order.
+  List<XmlElement> _blipsOf(XmlElement p) => [
+    for (final r in _runsOf(p))
+      for (final blip in r.descendantElements.where((e) => e.name.local == 'blip'))
+        if (_relTargets().containsKey(_embedOf(blip))) blip,
+  ];
+
+  XmlElement? _drawingBox(XmlElement blip) {
+    for (final a in blip.ancestorElements) {
+      if (a.name.local == 'inline' || a.name.local == 'anchor') return a;
+    }
+    return null;
+  }
+
+  /// Width and height in points of the picture around [blip].
+  (double, double) _pictureSize(XmlElement blip) {
+    final box = _drawingBox(blip);
+    final extent = box?.childElements.where((e) => e.name.local == 'extent').firstOrNull;
+    final cx = double.tryParse(extent?.getAttribute('cx') ?? ''), cy = double.tryParse(extent?.getAttribute('cy') ?? '');
+    if (cx != null && cy != null && cx > 0 && cy > 0) return (cx / 12700, cy / 12700);
+    return (140, 140);
   }
 
   Map<String, String> _relTargets() {
@@ -1211,7 +1375,150 @@ class DocxDocument {
     _refresh();
   }
 
+  /// Splits paragraph [index] at [offset] (a place in its text) and returns the index of the second half, as pressing Enter does in Word.
+  /// The second half keeps the layout, except that a heading goes back to normal text.
+  int splitParagraph(int index, int offset) {
+    final p = _paras[index];
+    _checkpoint();
+    offset = offset.clamp(0, paragraphText(index).length);
+    _splitAt(p, offset);
+    final created = XmlElement(_n('p'));
+    final pPr = _child(p, 'pPr');
+    if (pPr != null) {
+      final copy = pPr.copy();
+      copy.children.removeWhere((c) => c is XmlElement && (c.name.local == 'sectPr' || c.name.local == 'pPrChange'));
+      final style = _child(copy, 'pStyle');
+      if (style != null && (_headingLevel(_attr(style, 'val')) != null || _attr(style, 'val') == 'Title')) style.remove();
+      created.children.add(copy);
+    }
+    final move = [
+      for (final info in _runInfos(p))
+        if (info.start >= offset && identical(info.run.parent, p)) info.run,
+    ];
+    for (final run in move) {
+      run.remove();
+      created.children.add(run);
+    }
+    p.parent!.children.insert(p.parent!.children.indexOf(p) + 1, created);
+    _refresh();
+    return _paras.indexWhere((e) => identical(e, created));
+  }
+
+  /// Joins paragraph [index] onto the end of the one before it, as Backspace at the start of a paragraph does. Returns the joined
+  /// paragraph and where the text of the second one starts in it, or null when they cannot be joined (first paragraph, other table cell, section end).
+  ({int index, int offset})? mergeWithPrevious(int index) {
+    if (index <= 0 || index >= _paras.length) return null;
+    final p = _paras[index], prev = _paras[index - 1];
+    if (!identical(p.parent, prev.parent)) return null;
+    final prevPPr = _child(prev, 'pPr');
+    if (prevPPr != null && _child(prevPPr, 'sectPr') != null) return null;
+    final offset = paragraphText(index - 1).length;
+    _checkpoint();
+    for (final c in p.children.toList()) {
+      if (c is XmlElement && _is(c, 'pPr')) continue;
+      c.remove();
+      prev.children.add(c);
+    }
+    p.remove();
+    _refresh();
+    return (index: index - 1, offset: offset);
+  }
+
   // ------------------------------------------------------------------ pictures
+
+  /// The part of the picture that sits directly in its run, so it can be moved or removed without touching the text around it.
+  XmlElement? _pictureUnit(XmlElement blip) {
+    XmlNode? cur = blip;
+    while (cur != null) {
+      final parent = cur.parent;
+      if (parent is XmlElement && _is(parent, 'r')) return cur is XmlElement ? cur : null;
+      cur = parent;
+    }
+    return null;
+  }
+
+  bool _hasOnlyPicture(XmlElement p) => paragraphTextOf(p).isEmpty && _blipsOf(p).length == 1;
+
+  String paragraphTextOf(XmlElement p) => _runsOf(p).map(_runText).join();
+
+  /// Makes the [ordinal]th picture of paragraph [index] [widthPt] wide, keeping its shape.
+  void resizePicture(int index, int ordinal, double widthPt) {
+    final blips = _blipsOf(_paras[index]);
+    if (ordinal < 0 || ordinal >= blips.length) return;
+    final box = _drawingBox(blips[ordinal]);
+    if (box == null) return;
+    final (w, h) = _pictureSize(blips[ordinal]);
+    final newW = widthPt.clamp(12.0, 1500.0), newH = newW * h / w;
+    _checkpoint();
+    final cx = (newW * 12700).round().toString(), cy = (newH * 12700).round().toString();
+    for (final e in box.descendantElements) {
+      final isExtent = e.name.local == 'extent' && identical(e.parent, box);
+      final isXfrmExt = e.name.local == 'ext' && e.parent is XmlElement && (e.parent! as XmlElement).name.local == 'xfrm';
+      if (isExtent || isXfrmExt) {
+        e.setAttribute('cx', cx);
+        e.setAttribute('cy', cy);
+      }
+    }
+  }
+
+  /// Removes the [ordinal]th picture of paragraph [index]. A paragraph that held only that picture is removed with it.
+  void deletePicture(int index, int ordinal) {
+    final p = _paras[index];
+    final blips = _blipsOf(p);
+    if (ordinal < 0 || ordinal >= blips.length) return;
+    final alone = _hasOnlyPicture(p);
+    _checkpoint();
+    _removeUnit(blips[ordinal]);
+    if (alone) _dropIfEmpty(p);
+    _refresh();
+  }
+
+  void _removeUnit(XmlElement blip) {
+    final unit = _pictureUnit(blip);
+    if (unit == null) return;
+    final run = unit.parent! as XmlElement;
+    unit.remove();
+    if (run.childElements.every((c) => _is(c, 'rPr'))) run.remove();
+  }
+
+  /// Removes an emptied paragraph unless a table cell or a section break needs it.
+  void _dropIfEmpty(XmlElement p) {
+    final parent = p.parent;
+    final pPr = _child(p, 'pPr');
+    final needed =
+        (parent != null && _is(parent, 'tc') && parent.childElements.where((e) => _is(e, 'p')).length == 1) || (pPr != null && _child(pPr, 'sectPr') != null);
+    if (!needed && paragraphTextOf(p).isEmpty && _blipsOf(p).isEmpty && _runsOf(p).every((r) => r.childElements.every((c) => _is(c, 'rPr')))) p.remove();
+  }
+
+  /// Moves the [ordinal]th picture of paragraph [index] into a paragraph of its own placed after paragraph [afterIndex] (-1 puts it
+  /// first). Returns where it is now, or null when nothing was moved.
+  int? movePicture(int index, int ordinal, int afterIndex) {
+    if (index < 0 || index >= _paras.length || afterIndex < -1 || afterIndex >= _paras.length) return null;
+    final from = _paras[index];
+    final blips = _blipsOf(from);
+    if (ordinal < 0 || ordinal >= blips.length) return null;
+    final unit = _pictureUnit(blips[ordinal]);
+    if (unit == null) return null;
+    // A picture that is alone in its paragraph and is dropped next to itself stays where it is.
+    if (_hasOnlyPicture(from) && (afterIndex == index || afterIndex == index - 1)) return index;
+    final target = afterIndex >= 0 ? _paras[afterIndex] : _paras.first;
+    _checkpoint();
+    final created = XmlElement(_n('p'));
+    final jc = _child(_child(from, 'pPr') ?? from, 'jc');
+    if (jc != null && _child(from, 'pPr') != null) created.children.add(XmlElement(_n('pPr'), [], [jc.copy()]));
+    final run = unit.parent! as XmlElement;
+    unit.remove();
+    final newRun = XmlElement(_n('r'), [], [unit]);
+    created.children.add(newRun);
+    if (run.childElements.every((c) => _is(c, 'rPr'))) run.remove();
+    final siblings = target.parent!.children;
+    siblings.insert(siblings.indexOf(target) + (afterIndex >= 0 ? 1 : 0), created);
+    _dropIfEmpty(from);
+    _refresh();
+    return _paras.indexWhere((e) => identical(e, created));
+  }
+
+  // ------------------------------------------------------------------ adding pictures
 
   static const _wpNs = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
   static const _aNs = 'http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -1319,9 +1626,11 @@ class DocxDocument {
     }
   }
 
-  static bool _hasPageField(XmlElement p) =>
-      p.descendantElements.any((e) => (e.name.local == 'fldSimple' && (e.getAttribute('w:instr') ?? e.getAttribute('instr') ?? '').toUpperCase().contains('PAGE')) ||
-          (e.name.local == 'instrText' && e.innerText.toUpperCase().contains('PAGE')));
+  static bool _hasPageField(XmlElement p) => p.descendantElements.any(
+    (e) =>
+        (e.name.local == 'fldSimple' && (e.getAttribute('w:instr') ?? e.getAttribute('instr') ?? '').toUpperCase().contains('PAGE')) ||
+        (e.name.local == 'instrText' && e.innerText.toUpperCase().contains('PAGE')),
+  );
 
   /// The text of the header and the footer that every page shows, and whether the footer or header numbers the pages.
   ({String header, String footer, bool pageNumbers}) headerFooter() {
@@ -1349,10 +1658,13 @@ class DocxDocument {
   /// A header or footer that has no text and no numbers is left as it is when the document had none.
   void setHeaderFooter({required String header, required String footer, required bool pageNumbers, String pageWord = 'Page', String ofWord = 'of'}) {
     String esc(String s) => XmlText(s).toXmlString();
-    String line(String text) =>
-        '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>';
-    String lines(String text) => [for (final l in text.split('\n')) if (l.trim().isNotEmpty) line(l.trim())].join();
-    final numberLine = '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${esc('$pageWord ')}</w:t></w:r>'
+    String line(String text) => '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>';
+    String lines(String text) => [
+      for (final l in text.split('\n'))
+        if (l.trim().isNotEmpty) line(l.trim()),
+    ].join();
+    final numberLine =
+        '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t xml:space="preserve">${esc('$pageWord ')}</w:t></w:r>'
         '<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>'
         '<w:r><w:t xml:space="preserve">${esc(' $ofWord ')}</w:t></w:r><w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>';
 
@@ -1360,7 +1672,8 @@ class DocxDocument {
       var part = _hfPart(kind);
       if (part == null && paragraphs.isEmpty) return;
       final tag = kind == 'header' ? 'hdr' : 'ftr';
-      final xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:$tag xmlns:w="$_wNs" xmlns:r="$_rNs">${paragraphs.isEmpty ? '<w:p/>' : paragraphs}</w:$tag>';
+      final xml =
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:$tag xmlns:w="$_wNs" xmlns:r="$_rNs">${paragraphs.isEmpty ? '<w:p/>' : paragraphs}</w:$tag>';
       if (part == null) {
         var n = 0;
         do {

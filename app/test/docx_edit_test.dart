@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:doculoom/features/text_edit/docx/docx_builder.dart';
 import 'package:doculoom/features/text_edit/docx/docx_document.dart';
 
 Uint8List png(int w, int h) => Uint8List.fromList(img.encodePng(img.Image(width: w, height: h)));
@@ -269,6 +270,100 @@ void main() {
     expect(xml, contains('cx="5080000" cy="2540000"'), reason: '400 x 200 points');
     expect(() => d.insertPictureAfter(0, png(2, 2), extension: 'gif', pixelWidth: 2, pixelHeight: 2), throwsArgumentError);
     expect(() => d.insertPictureAfter(0, png(2, 2), extension: 'png', pixelWidth: 0, pixelHeight: 2), throwsArgumentError);
+  });
+
+  test('the page size and margins are read; a new file is A4 or Letter with one inch margins', () {
+    final a4 = DocxDocument.open(buildDocx([DocPara('Hi')])).pageLayout;
+    expect((a4.widthPt, a4.heightPt, a4.left, a4.right, a4.top, a4.bottom), (595.3, 841.9, 72.0, 72.0, 72.0, 72.0));
+    expect(a4.textWidthPt, closeTo(451.3, 0.01));
+    final letter = DocxDocument.open(buildDocx([DocPara('Hi')], letter: true)).pageLayout;
+    expect((letter.widthPt, letter.heightPt), (612.0, 792.0));
+    final sample = openSample().pageLayout;
+    expect(sample.widthPt, greaterThan(300));
+    expect(sample.textWidthPt, greaterThan(100));
+  });
+
+  test('space around a paragraph, line spacing and list indents come from the document and its styles', () {
+    final d = DocxDocument.open(buildDocx([DocPara('Body'), DocPara('Big', style: DocStyle.heading1), DocPara('Item', list: DocList.bullet)]));
+    final body = para(d, 'Body');
+    expect(body.spaceAfterPt, 8);
+    expect(body.lineMultiple, closeTo(259 / 240, 0.001));
+    final heading = para(d, 'Big');
+    expect((heading.spaceBeforePt, heading.spaceAfterPt), (16.0, 4.0));
+    final item = para(d, 'Item');
+    expect((item.indentPt, item.firstLinePt), (36.0, -18.0));
+  });
+
+  test('Enter splits a paragraph where the cursor is and keeps the looks; a heading carries on as normal text', () {
+    final d = openSample();
+    final p = para(d, 'The quick');
+    final original = d.paragraphText(p.index);
+    final at = d.splitParagraph(p.index, 10);
+    expect(at, p.index + 1);
+    expect(d.paragraphText(p.index), 'The quick ');
+    expect(d.paragraphText(at), 'brown fox jumps over the lazy dog.');
+    expect(paragraphs(d)[at].spans.first.bold, isTrue, reason: 'the word brown keeps its look');
+    d.undo();
+    expect(d.paragraphText(p.index), original);
+
+    final title = para(d, 'Quarterly Report');
+    final next = d.splitParagraph(title.index, title.text.length);
+    expect(paragraphs(d)[next].text, isEmpty);
+    expect(paragraphs(d)[next].headingLevel, isNull, reason: 'what is typed after a heading is normal text');
+  });
+
+  test('Backspace at the start joins a paragraph onto the one before; the first one cannot be joined', () {
+    final d = openSample();
+    final first = para(d, 'First bullet');
+    final second = para(d, 'Second bullet');
+    final joined = d.mergeWithPrevious(second.index)!;
+    expect(joined.index, first.index);
+    expect(joined.offset, first.text.length);
+    expect(d.paragraphText(first.index), first.text + second.text);
+    d.undo();
+    expect(d.paragraphText(second.index), second.text);
+    expect(d.mergeWithPrevious(0), isNull);
+  });
+
+  test('a picture has its size, can be made larger, moved to another place, and removed', () {
+    final d = openSample();
+    final before = paragraphs(d).length;
+    final at = d.insertPictureAfter(2, png(40, 20), extension: 'png', pixelWidth: 40, pixelHeight: 20);
+    var pic = paragraphs(d)[at].pictures.single;
+    expect((pic.widthPt, pic.heightPt), (30.0, 15.0));
+
+    d.resizePicture(at, 0, 60);
+    pic = paragraphs(d)[at].pictures.single;
+    expect((pic.widthPt, pic.heightPt), (60.0, 30.0), reason: 'the shape is kept');
+    expect(part(d.save(), 'word/document.xml'), contains('cx="762000" cy="381000"'));
+
+    final last = paragraphs(d).length - 1;
+    final moved = d.movePicture(at, 0, last)!;
+    expect(paragraphs(d).length, before + 1, reason: 'the paragraph it left was only the picture, so it is gone');
+    expect(paragraphs(d)[moved].pictures.where((p) => p.part.contains('dlpic')), hasLength(1));
+    expect(moved, paragraphs(d).length - 1);
+
+    final top = d.movePicture(moved, 0, -1)!;
+    expect(top, 0);
+    expect(paragraphs(d).first.pictures.where((p) => p.part.contains('dlpic')), hasLength(1));
+    expect(d.movePicture(0, 0, -1), 0, reason: 'dropped where it already is');
+
+    d.deletePicture(0, 0);
+    expect(paragraphs(d).length, before);
+    expect(paragraphs(d).any((p) => p.pictures.any((i) => i.part.contains('dlpic'))), isFalse);
+    d.undo();
+    expect(paragraphs(d).length, before + 1);
+  });
+
+  test('a picture that shares a paragraph with words leaves them in place when it moves', () {
+    final d = openSample();
+    final original = paragraphs(d).firstWhere((p) => p.images.isNotEmpty);
+    final text = original.text;
+    final count = paragraphs(d).length;
+    final moved = d.movePicture(original.index, 0, paragraphs(d).length - 1)!;
+    expect(paragraphs(d)[moved].images, hasLength(1));
+    expect(paragraphs(d)[original.index].text, text);
+    expect(paragraphs(d).length, anyOf(count, count + 1), reason: 'a paragraph that was only the picture goes with it');
   });
 
   test('two pictures get their own parts, and the other pictures are untouched', () {

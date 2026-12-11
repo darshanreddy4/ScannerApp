@@ -62,3 +62,15 @@ flutter:
   assets:
     - assets/fonts/
     - assets/images/
+  fonts:
+    # Calibri look-alike with the same letter widths, so Word pages wrap the way they do on a computer.
+    - family: Carlito
+      fonts:
+        - asset: assets/docfonts/Carlito-Regular.ttf
+        - asset: assets/docfonts/Carlito-Bold.ttf
+          weight: 700
+        - asset: assets/docfonts/Carlito-Italic.ttf
+          style: italic
+        - asset: assets/docfonts/Carlito-BoldItalic.ttf
+          weight: 700
+          style: italic
