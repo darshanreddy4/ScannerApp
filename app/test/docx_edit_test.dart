@@ -407,6 +407,18 @@ void main() {
     expect(paragraphs(withBreak).map((p) => p.pageBreakAfter), [false, true, false]);
   });
 
+  test('the header and footer are read as lines to draw on every page, with page numbers filled in per page', () {
+    final d = openSample();
+    expect(d.headerFooterLines().header, isEmpty);
+    d.setHeaderFooter(header: 'School name', footer: 'Bye bye', pageNumbers: true);
+    final lines = d.headerFooterLines();
+    expect(lines.header.map((l) => l.textFor(1, 3)), ['School name']);
+    expect(lines.footer.map((l) => l.textFor(2, 3)), ['Bye bye', 'Page 2 of 3']);
+    final again = DocxDocument.open(d.save()).headerFooterLines();
+    expect(again.footer.last.textFor(3, 3), 'Page 3 of 3');
+    expect(d.pageLayout.headerPt, greaterThan(0));
+  });
+
   test('two pictures get their own parts, and the other pictures are untouched', () {
     final d = openSample();
     d.insertPictureAfter(0, png(10, 10), extension: 'png', pixelWidth: 10, pixelHeight: 10);

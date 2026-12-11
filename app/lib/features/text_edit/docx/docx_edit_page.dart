@@ -464,6 +464,7 @@ class _EditViewState extends State<_EditView> {
     }
     final cubit = context.read<DocxEditCubit>();
     final layout = cubit.pageLayout;
+    final headerFooter = cubit.headerFooterLines;
     return LayoutBuilder(
       builder: (context, c) {
         const gutter = 8.0;
@@ -478,6 +479,8 @@ class _EditViewState extends State<_EditView> {
               key: _paperKey,
               blocks: state.blocks,
               layout: layout,
+              headerLines: headerFooter.header,
+              footerLines: headerFooter.footer,
               scale: k,
               controller: _paperCtl,
               scroll: _scroll,

@@ -330,6 +330,8 @@ class DocxPaper extends StatefulWidget {
     super.key,
     required this.blocks,
     required this.layout,
+    this.headerLines = const [],
+    this.footerLines = const [],
     required this.scale,
     required this.controller,
     required this.scroll,
@@ -343,6 +345,10 @@ class DocxPaper extends StatefulWidget {
 
   /// Paper size, margins and border.
   final PageLayout layout;
+
+  /// What every page shows at the top and at the bottom.
+  final List<HfLine> headerLines;
+  final List<HfLine> footerLines;
 
   /// Pixels per point.
   final double scale;
@@ -403,13 +409,21 @@ class DocxPaperState extends State<DocxPaper> {
     if (mounted) setState(() {});
   }
 
+  // A header or footer taller than its margin pushes the text away from it, as in Word.
+  double get _topPt => widget.headerLines.isEmpty
+      ? widget.layout.top
+      : math.max(widget.layout.top, widget.layout.headerPt + widget.headerLines.length * 11 * docxLineNatural + 4);
+  double get _bottomPt => widget.footerLines.isEmpty
+      ? widget.layout.bottom
+      : math.max(widget.layout.bottom, widget.layout.footerPt + widget.footerLines.length * 11 * docxLineNatural + 4);
+
   /// Works out where one page ends and the next begins: a block that would cross the bottom margin moves to the top of the next page,
   /// and a page break starts a new one. The words cannot be split across pages, so a block taller than a page just runs on.
   void _paginate() {
     _measuring = false;
     if (!mounted) return;
     final k = widget.scale, l = widget.layout;
-    final pageH = l.heightPt * k, topK = l.top * k, bottomK = l.bottom * k;
+    final pageH = l.heightPt * k, topK = _topPt * k, bottomK = _bottomPt * k;
     final stride = pageH + kPageGap;
     final contentH = pageH - topK - bottomK;
     var at = topK;
@@ -523,11 +537,11 @@ class DocxPaperState extends State<DocxPaper> {
     }
     final stride = l.heightPt * k + kPageGap;
     return CustomPaint(
-      painter: _SheetsPainter(layout: l, k: k, pages: _pages),
+      painter: DocxSheetsPainter(layout: l, k: k, pages: _pages, header: widget.headerLines, footer: widget.footerLines),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(l.left * k, l.top * k, l.right * k, 0),
+        padding: EdgeInsets.fromLTRB(l.left * k, _topPt * k, l.right * k, 0),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: _pages * stride - kPageGap - l.top * k),
+          constraints: BoxConstraints(minHeight: _pages * stride - kPageGap - _topPt * k),
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTap: widget.controller.clearPicture,
@@ -599,11 +613,13 @@ class DocxPaperState extends State<DocxPaper> {
 const kPageGap = 14.0;
 
 /// Draws a white sheet with a shadow for each page, and the page border on it.
-class _SheetsPainter extends CustomPainter {
-  _SheetsPainter({required this.layout, required this.k, required this.pages});
+class DocxSheetsPainter extends CustomPainter {
+  DocxSheetsPainter({required this.layout, required this.k, required this.pages, this.header = const [], this.footer = const []});
   final PageLayout layout;
   final double k;
   final int pages;
+  final List<HfLine> header;
+  final List<HfLine> footer;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -618,6 +634,40 @@ class _SheetsPainter extends CustomPainter {
       canvas.drawRect(rect, white);
       final border = layout.border;
       if (border != null) _border(canvas, rect, border);
+      _lines(canvas, rect, header, n + 1, atTop: true);
+      _lines(canvas, rect, footer, n + 1, atTop: false);
+    }
+  }
+
+  /// Draws the header at the top of a page, or the footer at the bottom, inside the side margins.
+  void _lines(Canvas canvas, Rect page, List<HfLine> lines, int number, {required bool atTop}) {
+    if (lines.isEmpty) return;
+    final width = page.width - (layout.left + layout.right) * k;
+    if (width <= 0) return;
+    final painters = <TextPainter>[];
+    for (final line in lines) {
+      final align = switch (line.align) {
+        'center' => TextAlign.center,
+        'right' => TextAlign.right,
+        _ => TextAlign.left,
+      };
+      painters.add(
+        TextPainter(
+          text: TextSpan(
+            text: line.textFor(number, pages),
+            style: TextStyle(fontFamily: 'Carlito', fontSize: 11 * k, height: 1.22, color: const Color(0xFF000000)),
+          ),
+          textAlign: align,
+          textDirection: TextDirection.ltr,
+        )..layout(minWidth: width, maxWidth: width),
+      );
+    }
+    final total = painters.fold<double>(0, (sum, p) => sum + p.height);
+    var y = atTop ? page.top + layout.headerPt * k : page.bottom - layout.footerPt * k - total;
+    for (final painter in painters) {
+      painter.paint(canvas, Offset(page.left + layout.left * k, y));
+      y += painter.height;
+      painter.dispose();
     }
   }
 
@@ -669,7 +719,7 @@ class _SheetsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SheetsPainter old) => old.layout != layout || old.k != k || old.pages != pages;
+  bool shouldRepaint(DocxSheetsPainter old) => true;
 }
 
 class _Para extends StatefulWidget {

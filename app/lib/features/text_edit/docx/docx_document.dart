@@ -39,7 +39,17 @@ sealed class DocBlock {
 
 /// The size of a page and its margins, in points (1/72 inch).
 class PageLayout {
-  const PageLayout({this.widthPt = 595.3, this.heightPt = 841.9, this.left = 72, this.right = 72, this.top = 72, this.bottom = 72, this.border});
+  const PageLayout({
+    this.widthPt = 595.3,
+    this.heightPt = 841.9,
+    this.left = 72,
+    this.right = 72,
+    this.top = 72,
+    this.bottom = 72,
+    this.headerPt = 36,
+    this.footerPt = 36,
+    this.border,
+  });
   final double widthPt;
   final double heightPt;
   final double left;
@@ -47,22 +57,37 @@ class PageLayout {
   final double top;
   final double bottom;
 
+  /// How far the header and the footer are from the top and the bottom edge of the page.
+  final double headerPt;
+  final double footerPt;
+
   /// The line drawn around every page, or null for none.
   final PageBorder? border;
 
   double get textWidthPt => widthPt - left - right;
   bool get landscape => widthPt > heightPt;
 
-  PageLayout copyWith({double? widthPt, double? heightPt, double? left, double? right, double? top, double? bottom, Object? border = _keepBorder}) =>
-      PageLayout(
-        widthPt: widthPt ?? this.widthPt,
-        heightPt: heightPt ?? this.heightPt,
-        left: left ?? this.left,
-        right: right ?? this.right,
-        top: top ?? this.top,
-        bottom: bottom ?? this.bottom,
-        border: identical(border, _keepBorder) ? this.border : border as PageBorder?,
-      );
+  PageLayout copyWith({
+    double? widthPt,
+    double? heightPt,
+    double? left,
+    double? right,
+    double? top,
+    double? bottom,
+    double? headerPt,
+    double? footerPt,
+    Object? border = _keepBorder,
+  }) => PageLayout(
+    widthPt: widthPt ?? this.widthPt,
+    heightPt: heightPt ?? this.heightPt,
+    left: left ?? this.left,
+    right: right ?? this.right,
+    top: top ?? this.top,
+    bottom: bottom ?? this.bottom,
+    headerPt: headerPt ?? this.headerPt,
+    footerPt: footerPt ?? this.footerPt,
+    border: identical(border, _keepBorder) ? this.border : border as PageBorder?,
+  );
 
   static const _keepBorder = Object();
 }
@@ -86,6 +111,21 @@ class PageBorder {
   final double spacePt;
   final bool fromText;
   final Set<String> sides;
+}
+
+/// A number the page fills in: the number of this page, or of all of them.
+enum HfField { page, pages }
+
+/// A line of the header or footer: pieces that are words ([String]) or page numbers ([HfField]).
+class HfLine {
+  const HfLine(this.parts, this.align);
+  final List<Object> parts;
+
+  /// left, center, right or both.
+  final String align;
+
+  /// The line as text for page [page] of [pages].
+  String textFor(int page, int pages) => parts.map((p) => p is HfField ? (p == HfField.page ? '$page' : '$pages') : p as String).join();
 }
 
 /// A picture in a paragraph, with the size it has on the page.
@@ -756,6 +796,8 @@ class DocxDocument {
       right: sane ? right : 72,
       top: pt(margin, 'top', 72),
       bottom: pt(margin, 'bottom', 72),
+      headerPt: pt(margin, 'header', 36),
+      footerPt: pt(margin, 'footer', 36),
       border: _readBorder(sect),
     );
   }
@@ -1799,6 +1841,87 @@ class DocxDocument {
 
     final header = read('header'), footer = read('footer');
     return (header: header, footer: footer, pageNumbers: numbers);
+  }
+
+  /// The lines the header and the footer show on every page, with page numbers as fields, ready to be drawn.
+  ({List<HfLine> header, List<HfLine> footer}) headerFooterLines() {
+    List<HfLine> read(String kind) {
+      final doc = _hfDocument(_hfPart(kind));
+      if (doc == null) return const [];
+      final out = <HfLine>[];
+      for (final p in doc.rootElement.descendantElements.where((e) => _is(e, 'p'))) {
+        final parts = _hfParts(p);
+        final visible = parts.any((x) => x is HfField || (x as String).trim().isNotEmpty);
+        if (visible) out.add(HfLine(parts, _alignOf(p)));
+      }
+      return out;
+    }
+
+    return (header: read('header'), footer: read('footer'));
+  }
+
+  /// The words and page-number fields of a header or footer paragraph, whether the fields are simple or made of several runs.
+  List<Object> _hfParts(XmlElement p) {
+    final parts = <Object>[];
+    final text = StringBuffer();
+    void flush() {
+      if (text.isEmpty) return;
+      parts.add(text.toString());
+      text.clear();
+    }
+
+    HfField? fieldOf(String instr) {
+      final upper = instr.toUpperCase();
+      if (upper.contains('NUMPAGES') || upper.contains('SECTIONPAGES')) return HfField.pages;
+      if (upper.contains('PAGE')) return HfField.page;
+      return null;
+    }
+
+    var inField = false;
+    final instr = StringBuffer();
+    void walk(XmlElement e) {
+      for (final c in e.childElements) {
+        final name = c.name.local;
+        if (name == 'fldSimple') {
+          final field = fieldOf(c.getAttribute('w:instr') ?? c.getAttribute('instr') ?? '');
+          if (field != null) {
+            flush();
+            parts.add(field);
+          }
+        } else if (name == 'r') {
+          for (final k in c.childElements) {
+            final kn = k.name.local;
+            if (kn == 'fldChar') {
+              final type = k.getAttribute('w:fldCharType') ?? k.getAttribute('fldCharType');
+              if (type == 'begin') {
+                inField = true;
+                instr.clear();
+              } else if (type == 'separate') {
+                final field = fieldOf(instr.toString());
+                if (field != null) {
+                  flush();
+                  parts.add(field);
+                }
+              } else if (type == 'end') {
+                inField = false;
+              }
+            } else if (kn == 'instrText' && inField) {
+              instr.write(k.innerText);
+            } else if (!inField && kn == 't') {
+              text.write(k.innerText);
+            } else if (!inField && kn == 'tab') {
+              text.write('    ');
+            }
+          }
+        } else if (const {'hyperlink', 'ins', 'smartTag', 'sdt', 'sdtContent'}.contains(name)) {
+          walk(c);
+        }
+      }
+    }
+
+    walk(p);
+    flush();
+    return parts;
   }
 
   /// Sets the text at the top and bottom of every page, and page numbers in the footer. Text and numbers are centred.

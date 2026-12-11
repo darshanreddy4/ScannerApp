@@ -15,6 +15,7 @@ import 'package:doculoom/features/text_edit/docx/docx_builder.dart';
 import 'package:doculoom/features/text_edit/docx/docx_document.dart';
 import 'package:doculoom/features/text_edit/docx/docx_edit_cubit.dart';
 import 'package:doculoom/features/text_edit/docx/docx_edit_page.dart';
+import 'package:doculoom/features/text_edit/docx/docx_paper.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -237,6 +238,19 @@ void main() {
     final layout = cubit.pageLayout;
     final size = tester.getSize(find.byKey(const ValueKey('docx-paper')));
     expect(size.height / (layout.heightPt * size.width / layout.widthPt), greaterThanOrEqualTo(2), reason: 'what follows is on the second page');
+  });
+
+  testWidgets('the header and footer are drawn on the pages once they are set', (tester) async {
+    final cubit = await open(tester);
+    cubit.setHeaderFooter(header: 'Science project', footer: 'Class 9B', pageNumbers: true);
+    await tester.pump();
+    await tester.pump();
+    final painter =
+        tester.widget<CustomPaint>(find.descendant(of: find.byKey(const ValueKey('docx-paper')), matching: find.byType(CustomPaint)).first).painter!
+            as DocxSheetsPainter;
+    expect(painter.header.map((l) => l.textFor(1, 1)), ['Science project']);
+    expect(painter.footer.map((l) => l.textFor(1, 1)), ['Class 9B', 'Page 1 of 1']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('bold with nothing selected formats the whole paragraph; alignment changes', (tester) async {

@@ -230,6 +230,9 @@ class DocxEditCubit extends Cubit<DocxEditState> {
 
   ({String header, String footer, bool pageNumbers}) get headerFooter => _doc!.headerFooter();
 
+  /// What the header and footer show on each page, for drawing them.
+  ({List<HfLine> header, List<HfLine> footer}) get headerFooterLines => _doc!.headerFooterLines();
+
   void setHeaderFooter({required String header, required String footer, required bool pageNumbers, String pageWord = 'Page', String ofWord = 'of'}) =>
       _run(() => _doc!.setHeaderFooter(header: header, footer: footer, pageNumbers: pageNumbers, pageWord: pageWord, ofWord: ofWord));
 
