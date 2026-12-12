@@ -296,10 +296,13 @@ class PdfCompareCubit extends Cubit<PdfCompareState> {
     // Let the screen draw between pages.
     await Future<void>.delayed(Duration.zero);
     final look = diffPageImages(imageA, imageB);
-    final visual = [
-      for (final r in look.regions)
-        if (!_mostlyUnder(r, removed) && !_mostlyUnder(r, added)) r,
-    ];
+    // A page that changed almost everywhere gets no boxes: a mark on every line tells nothing.
+    final visual = look.similarity < 0.55
+        ? const <TextRect>[]
+        : [
+            for (final r in look.regions)
+              if (!_mostlyUnder(r, removed) && !_mostlyUnder(r, added)) r,
+          ];
     final page = ComparedPage(
       number: number,
       pageA: pa,
@@ -307,6 +310,7 @@ class PdfCompareCubit extends Cubit<PdfCompareState> {
       imageA: imageA,
       imageB: imageB,
       aspect: aspect,
+      aspectA: wordsA[pa].aspect,
       removed: removed,
       added: added,
       visual: visual,

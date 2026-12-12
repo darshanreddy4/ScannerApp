@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:doculoom/features/pdf_compare/data/compare_pdf_reader.dart';
 import 'package:doculoom/features/pdf_compare/domain/page_diff.dart';
+import 'package:doculoom/features/pdf_compare/domain/pdf_comparison.dart';
 import 'package:doculoom/features/pdf_compare/domain/sequence_diff.dart';
 import 'package:doculoom/features/pdf_compare/domain/text_compare.dart';
 
@@ -238,6 +239,19 @@ void main() {
       final d = diffPageImages(pageImage(ink: lines), pageImage(ink: lines, w: 800, h: 600));
       expect(d.sizeChanged, isTrue);
       expect(d.same, isFalse);
+      expect(d.regions, isEmpty, reason: 'laying one page over a page of another shape would mark all of it');
+    });
+
+    test('a page that changed almost everywhere is called very different, and still counts as changed', () {
+      const page = ComparedPage(number: 1, pageA: 0, pageB: 0, similarity: 0.3);
+      expect(page.veryDifferent, isTrue);
+      expect(page.changed, isTrue);
+      expect(const ComparedPage(number: 1, pageA: 0, pageB: 0, similarity: 0.9).veryDifferent, isFalse);
+      expect(
+        const ComparedPage(number: 1, pageA: 0, pageB: 0, similarity: 0.3, sizeChanged: true).veryDifferent,
+        isFalse,
+        reason: 'a page of another shape has no picture comparison',
+      );
     });
 
     test('a picture that cannot be opened counts as no difference', () {

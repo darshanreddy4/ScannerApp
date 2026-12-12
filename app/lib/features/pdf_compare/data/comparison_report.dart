@@ -42,10 +42,10 @@ String comparisonText(PdfComparison c, {required String nameA, required String n
   ];
   final looks = [
     for (final p in c.pages)
-      if (p.pageA != null && p.pageB != null && (p.visual.isNotEmpty || p.sizeChanged))
+      if (p.pageA != null && p.pageB != null && (p.visual.isNotEmpty || p.sizeChanged || p.veryDifferent))
         p.pageA == p.pageB
-            ? 'Page ${p.pageA! + 1} looks different${p.sizeChanged ? ' (another page size)' : ''}.'
-            : 'Original page ${p.pageA! + 1} and revised page ${p.pageB! + 1} look different${p.sizeChanged ? ' (another page size)' : ''}.',
+            ? 'Page ${p.pageA! + 1} looks ${p.veryDifferent ? 'very ' : ''}different${p.sizeChanged ? ' (another page size)' : ''}.'
+            : 'Original page ${p.pageA! + 1} and revised page ${p.pageB! + 1} look ${p.veryDifferent ? 'very ' : ''}different${p.sizeChanged ? ' (another page size)' : ''}.',
   ];
   if (only.isNotEmpty || looks.isNotEmpty) {
     b

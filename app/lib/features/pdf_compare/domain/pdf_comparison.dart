@@ -11,6 +11,7 @@ class ComparedPage {
     this.imageA,
     this.imageB,
     this.aspect = 0.7727,
+    this.aspectA,
     this.removed = const [],
     this.added = const [],
     this.visual = const [],
@@ -30,6 +31,9 @@ class ComparedPage {
   /// Width divided by height of the revised page (of the original when there is no revised one).
   final double aspect;
 
+  /// Width divided by height of the original page, when it is not the same shape as [aspect].
+  final double? aspectA;
+
   /// Text that was taken out (on the original page) and text that was put in (on the revised page).
   final List<TextRect> removed;
   final List<TextRect> added;
@@ -39,9 +43,12 @@ class ComparedPage {
   final double similarity;
   final bool sizeChanged;
 
+  /// Both pages exist and most of the picture differs, so boxes would only add noise.
+  bool get veryDifferent => pageA != null && pageB != null && !sizeChanged && similarity < 0.55;
+
   bool get onlyInOriginal => pageB == null;
   bool get onlyInRevised => pageA == null;
-  bool get changed => pageA == null || pageB == null || removed.isNotEmpty || added.isNotEmpty || visual.isNotEmpty || sizeChanged;
+  bool get changed => pageA == null || pageB == null || removed.isNotEmpty || added.isNotEmpty || visual.isNotEmpty || sizeChanged || veryDifferent;
 }
 
 class PdfComparison {

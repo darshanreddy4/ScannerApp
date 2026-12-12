@@ -23,10 +23,12 @@ class PageVisualDiff {
 
 /// Compares two pictures of a page: both are brought to the same small size and compared block by block, and neighbouring blocks that
 /// differ make one box. Small shifts of anti-aliasing do not count; a new word, a moved line or a different picture do.
-PageVisualDiff diffPageImages(Uint8List a, Uint8List b, {int width = 360, int block = 9, int maxRegions = 40}) {
+PageVisualDiff diffPageImages(Uint8List a, Uint8List b, {int width = 360, int block = 9, int maxRegions = 12}) {
   final ia = img.decodeImage(a), ib = img.decodeImage(b);
   if (ia == null || ib == null) return const PageVisualDiff(regions: [], similarity: 1);
   final sizeChanged = (ia.width / ia.height - ib.width / ib.height).abs() > 0.02;
+  // Pages of another shape do not line up, so laying one over the other would mark the whole page: only the words are compared then.
+  if (sizeChanged) return const PageVisualDiff(regions: [], similarity: 1, sizeChanged: true);
   final height = math.max(block * 2, (width * ib.height / ib.width).round());
   final sa = img.copyResize(ia, width: width, height: height, interpolation: img.Interpolation.average);
   final sb = img.copyResize(ib, width: width, height: height, interpolation: img.Interpolation.average);

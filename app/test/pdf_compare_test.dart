@@ -502,14 +502,18 @@ void main() {
       expect(find.byKey(const ValueKey('compare-change-0')), findsOneWidget);
       expect(find.textContaining('thirty', findRichText: true), findsOneWidget);
       expect(find.textContaining('fourteen', findRichText: true), findsOneWidget);
+      expect(find.byKey(const ValueKey('compare-crop-Before')), findsOneWidget, reason: 'the place that changed is shown as it was');
+      expect(find.byKey(const ValueKey('compare-crop-After')), findsOneWidget, reason: 'and as it is now');
       await tester.tap(find.byKey(const ValueKey('compare-tab-pages')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('compare-page-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('compare-image-1')), findsOneWidget);
       expect(find.text('Words put in'), findsOneWidget);
+      expect(find.text('Words taken out'), findsOneWidget, reason: 'the two pages are shown side by side to start with');
       await tester.tap(find.descendant(of: find.byKey(const ValueKey('compare-side-1')), matching: find.text('Original')));
       await tester.pumpAndSettle();
       expect(find.text('Words taken out'), findsOneWidget);
+      expect(find.text('Words put in'), findsNothing);
     });
 
     testWidgets('a page can be opened full size', (tester) async {

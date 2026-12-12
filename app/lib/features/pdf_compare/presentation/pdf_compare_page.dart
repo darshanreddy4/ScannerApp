@@ -181,7 +181,7 @@ class _CompareViewState extends State<_CompareView> {
         ),
       ];
     }
-    return [for (final (i, c) in t.changes.indexed) _ChangeTile(index: i, change: c)];
+    return [for (final (i, c) in t.changes.indexed) _ChangeTile(index: i, change: c, pages: result.pages)];
   }
 
   List<Widget> _pagesTab(PdfComparison result) {
@@ -369,9 +369,34 @@ class _Summary extends StatelessWidget {
 }
 
 class _ChangeTile extends StatelessWidget {
-  const _ChangeTile({required this.index, required this.change});
+  const _ChangeTile({required this.index, required this.change, this.pages = const []});
   final int index;
   final TextChange change;
+
+  /// The pages that differ, for the pictures of the place that changed.
+  final List<ComparedPage> pages;
+
+  /// The part of a page picture around the boxes of this change, or null when it is not known where the words stand.
+  Widget? _crop(bool original) {
+    final number = original ? change.originalPage : change.revisedPage;
+    final boxes = [
+      for (final b in original ? change.originalBoxes : change.revisedBoxes)
+        if (b.page == number) b.rect,
+    ];
+    if (number == null || boxes.isEmpty) return null;
+    final page = pages.where((p) => original ? p.pageA == number : p.pageB == number).firstOrNull;
+    final bytes = original ? page?.imageA : page?.imageB;
+    if (page == null || bytes == null) return null;
+    final focus = boxes.reduce((a, b) => a.union(b));
+    return _CropView(
+      label: original ? 'Before' : 'After',
+      bytes: bytes,
+      aspect: (original ? page.aspectA : null) ?? page.aspect,
+      focus: focus,
+      marks: original ? page.removed : page.added,
+      color: original ? _removedColor : _addedColor,
+    );
+  }
 
   String get _where {
     final a = change.originalPage, b = change.revisedPage;
@@ -414,6 +439,12 @@ class _ChangeTile extends StatelessWidget {
                 ],
               ),
             ),
+            for (final crop in [_crop(true), _crop(false)])
+              if (crop != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: crop,
+                ),
           ],
         ),
       ),
@@ -421,7 +452,95 @@ class _ChangeTile extends StatelessWidget {
   }
 }
 
-enum _Side { original, revised }
+/// A strip of a page picture around a change, with the marks on it, so the change can be seen where it stands.
+class _CropView extends StatelessWidget {
+  const _CropView({required this.label, required this.bytes, required this.aspect, required this.focus, required this.marks, required this.color});
+  final String label;
+  final Uint8List bytes;
+  final double aspect;
+  final TextRect focus;
+  final List<TextRect> marks;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    // Some of the line around the change, at least half the width of the page, and not more than a third of its height.
+    const minWidth = 0.55, maxHeight = 0.33;
+    var l = focus.left - 0.03, r = focus.right + 0.03;
+    if (r - l < minWidth) {
+      final mid = (l + r) / 2;
+      l = mid - minWidth / 2;
+      r = mid + minWidth / 2;
+    }
+    if (l < 0) {
+      r -= l;
+      l = 0;
+    }
+    if (r > 1) {
+      l -= r - 1;
+      r = 1;
+    }
+    l = l.clamp(0.0, 1.0);
+    final t = (focus.top - 0.02).clamp(0.0, 1.0);
+    var b = (focus.bottom + 0.02).clamp(0.0, 1.0);
+    if (b - t < 0.06) b = (t + 0.06).clamp(0.0, 1.0);
+    if (b - t > maxHeight) b = t + maxHeight;
+    final safeAspect = aspect <= 0 ? 0.7727 : aspect;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+        ),
+        const SizedBox(height: 4),
+        LayoutBuilder(
+          builder: (context, box) {
+            final dw = box.maxWidth, fw = dw / (r - l), fh = fw / safeAspect, dh = (b - t) * fh;
+            return DecoratedBox(
+              decoration: BoxDecoration(border: Border.all(color: AppColors.border)),
+              child: ClipRect(
+                child: SizedBox(
+                  key: ValueKey('compare-crop-$label'),
+                  width: dw,
+                  height: dh,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: -l * fw,
+                        top: -t * fh,
+                        width: fw,
+                        height: fh,
+                        child: Image.memory(bytes, fit: BoxFit.fill, gaplessPlayback: true),
+                      ),
+                      for (final m in marks)
+                        Positioned(
+                          left: (m.left - l) * fw - 2,
+                          top: (m.top - t) * fh - 2,
+                          width: m.width * fw + 4,
+                          height: m.height * fh + 4,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border.all(color: color, width: 2),
+                                color: color.withValues(alpha: 0.12),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+enum _Side { both, original, revised }
 
 class _PageCard extends StatefulWidget {
   const _PageCard({required this.page});
@@ -432,7 +551,7 @@ class _PageCard extends StatefulWidget {
 }
 
 class _PageCardState extends State<_PageCard> {
-  late _Side _side = widget.page.pageB != null ? _Side.revised : _Side.original;
+  late _Side _side = widget.page.pageA != null && widget.page.pageB != null ? _Side.both : (widget.page.pageB != null ? _Side.revised : _Side.original);
 
   String get _title {
     final p = widget.page;
@@ -441,11 +560,46 @@ class _PageCardState extends State<_PageCard> {
     return p.pageA == p.pageB ? 'Page ${p.pageA! + 1}' : 'Original page ${p.pageA! + 1}, revised page ${p.pageB! + 1}';
   }
 
+  Widget _marked(ComparedPage p, bool original) => _MarkedPage(
+    bytes: (original ? p.imageA : p.imageB)!,
+    aspect: original ? (p.aspectA ?? p.aspect) : p.aspect,
+    marks: original ? p.removed : p.added,
+    visual: p.visual,
+    markColor: original ? _removedColor : _addedColor,
+  );
+
+  Widget _caption(String text, Color color) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color),
+    ),
+  );
+
+  /// The page picture or pictures, as chosen with the buttons above them.
+  Widget _pictures(ComparedPage p) {
+    if (_side == _Side.both) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_caption('Original', _removedColor), _marked(p, true)]),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_caption('Revised', _addedColor), _marked(p, false)]),
+          ),
+        ],
+      );
+    }
+    return _marked(p, _side == _Side.original);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.page;
-    final bytes = _side == _Side.original ? p.imageA : p.imageB;
-    final marks = _side == _Side.original ? p.removed : p.added;
+    final showOriginal = _side != _Side.revised, showRevised = _side != _Side.original;
+    final hasImage = (showOriginal && p.imageA != null) || (showRevised && p.imageB != null);
     return Card(
       key: ValueKey('compare-page-${p.number}'),
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -456,49 +610,49 @@ class _PageCardState extends State<_PageCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (p.sizeChanged) const Text('The page size is not the same.', style: TextStyle(fontSize: 12, color: AppColors.warning)),
+            if (p.sizeChanged)
+              const Text(
+                'The page size is not the same, so only the words are compared on this page.',
+                style: TextStyle(fontSize: 12, color: AppColors.warning, height: 1.4),
+              ),
+            if (p.veryDifferent)
+              const Text('This page looks very different, so no boxes are drawn.', style: TextStyle(fontSize: 12, color: AppColors.warning, height: 1.4)),
             const SizedBox(height: AppSpacing.sm),
             if (p.pageA != null && p.pageB != null)
-              SegmentedButton<_Side>(
-                key: ValueKey('compare-side-${p.number}'),
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: _Side.original, label: Text('Original')),
-                  ButtonSegment(value: _Side.revised, label: Text('Revised')),
-                ],
-                selected: {_side},
-                onSelectionChanged: (s) => setState(() => _side = s.first),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: SegmentedButton<_Side>(
+                  key: ValueKey('compare-side-${p.number}'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: _Side.both, label: Text('Both')),
+                    ButtonSegment(value: _Side.original, label: Text('Original')),
+                    ButtonSegment(value: _Side.revised, label: Text('Revised')),
+                  ],
+                  selected: {_side},
+                  onSelectionChanged: (s) => setState(() => _side = s.first),
+                ),
               ),
             const SizedBox(height: AppSpacing.sm),
-            if (bytes != null)
+            if (hasImage)
               GestureDetector(
                 key: ValueKey('compare-image-${p.number}'),
+                behavior: HitTestBehavior.opaque,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => _FullPage(
-                      title: _title,
-                      bytes: bytes,
-                      aspect: p.aspect,
-                      marks: marks,
-                      visual: p.visual,
-                      markColor: _side == _Side.original ? _removedColor : _addedColor,
-                    ),
+                    builder: (_) => _FullPage(title: _title, child: _pictures(p)),
                   ),
                 ),
-                child: _MarkedPage(
-                  bytes: bytes,
-                  aspect: p.aspect,
-                  marks: marks,
-                  visual: p.visual,
-                  markColor: _side == _Side.original ? _removedColor : _addedColor,
-                ),
+                child: _pictures(p),
               ),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
               spacing: AppSpacing.md,
               runSpacing: 2,
               children: [
-                _Legend(color: _side == _Side.original ? _removedColor : _addedColor, text: _side == _Side.original ? 'Words taken out' : 'Words put in'),
+                if (showOriginal) const _Legend(color: _removedColor, text: 'Words taken out'),
+                if (showRevised) const _Legend(color: _addedColor, text: 'Words put in'),
                 if (p.visual.isNotEmpty) const _Legend(color: _looksColor, text: 'Looks different'),
               ],
             ),
@@ -527,7 +681,9 @@ class _Legend extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 6),
-      Text(text, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+      Flexible(
+        child: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+      ),
     ],
   );
 }
@@ -577,23 +733,14 @@ class _MarkedPage extends StatelessWidget {
 }
 
 class _FullPage extends StatelessWidget {
-  const _FullPage({required this.title, required this.bytes, required this.aspect, required this.marks, required this.visual, required this.markColor});
+  const _FullPage({required this.title, required this.child});
   final String title;
-  final Uint8List bytes;
-  final double aspect;
-  final List<TextRect> marks;
-  final List<TextRect> visual;
-  final Color markColor;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(title)),
-    body: InteractiveViewer(
-      maxScale: 6,
-      child: Center(
-        child: _MarkedPage(bytes: bytes, aspect: aspect, marks: marks, visual: visual, markColor: markColor),
-      ),
-    ),
+    body: InteractiveViewer(maxScale: 6, child: Center(child: child)),
   );
 }
 
