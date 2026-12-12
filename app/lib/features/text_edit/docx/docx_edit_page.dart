@@ -80,8 +80,9 @@ class _EditViewState extends State<_EditView> {
 
   void _scrollTo(int paragraph) => _paperKey.currentState?.scrollTo(paragraph);
 
-  /// Asks for a picture (from the phone or from Doculoom) and puts it in a paragraph below paragraph [index].
-  Future<void> _addPicture(int index) async {
+  /// Asks for a picture (from the phone or from Doculoom) and puts it in a paragraph below paragraph [index], or on the same line
+  /// beside picture [beside] of that paragraph.
+  Future<void> _addPicture(int index, {int? beside}) async {
     final cubit = context.read<DocxEditCubit>();
     _paperCtl.flush();
     try {
@@ -91,6 +92,11 @@ class _EditViewState extends State<_EditView> {
       final info = img.findDecoderForData(bytes)?.startDecode(bytes);
       if (info == null || !mounted) {
         if (mounted) showMessage(context, 'That picture could not be added.');
+        return;
+      }
+      if (beside != null) {
+        final at = cubit.addPictureBeside(index, beside, bytes, extension: p.extension(paths.first), pixelWidth: info.width, pixelHeight: info.height);
+        if (at != null) _paperCtl.selectPicture(index, at);
         return;
       }
       final created = cubit.addPicture(index, bytes, extension: p.extension(paths.first), pixelWidth: info.width, pixelHeight: info.height);
@@ -246,11 +252,18 @@ class _EditViewState extends State<_EditView> {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<DocxEditCubit, DocxEditState>(
-      listenWhen: (a, b) => a.failure != b.failure || a.notice != b.notice || a.current != b.current || a.query != b.query,
+      listenWhen: (a, b) => a.failure != b.failure || a.notice != b.notice || a.current != b.current || a.query != b.query || a.loading != b.loading,
       listener: (context, state) {
         if (state.failure != null) showFailure(context, state.failure!);
         if (state.notice != null) showMessage(context, state.notice!);
         if (state.current >= 0 && state.current < state.matches.length) _scrollTo(state.matches[state.current].paragraph);
+        // A blank document opens with the cursor on its first line and the keyboard up.
+        final only = state.blocks.length == 1 ? state.blocks.first : null;
+        if (!state.loading && only is ParaBlock && only.text.isEmpty && only.pictures.isEmpty && _paperCtl.focused == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _paperCtl.focused == null) _paperCtl.focus(only.index);
+          });
+        }
       },
       builder: (context, state) {
         final cubit = context.read<DocxEditCubit>();
@@ -587,7 +600,7 @@ ParaBlock? _paraBlockOf(List<DocBlock> blocks, int index) {
 class _FormatBar extends StatelessWidget {
   const _FormatBar({required this.paper, required this.onPicture});
   final DocxPaperController paper;
-  final Future<void> Function(int index) onPicture;
+  final Future<void> Function(int index, {int? beside}) onPicture;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -632,40 +645,49 @@ class _FormatBar extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  align('left', AppIcons.alignLeft),
-                  align('center', AppIcons.alignCenter),
-                  align('right', AppIcons.alignRight),
-                  IconButton(
-                    key: const ValueKey('pic-smaller'),
-                    tooltip: tr('Smaller'),
-                    icon: const Icon(Icons.remove_circle_outline, size: 22),
-                    onPressed: () => cubit.resizePicture(sel.para, sel.ordinal, pic.widthPt * 0.85),
-                  ),
-                  IconButton(
-                    key: const ValueKey('pic-larger'),
-                    tooltip: tr('Larger'),
-                    icon: const Icon(Icons.add_circle_outline, size: 22),
-                    onPressed: () => cubit.resizePicture(sel.para, sel.ordinal, pic.widthPt * 1.15),
-                  ),
-                  IconButton(
-                    key: const ValueKey('pic-delete'),
-                    tooltip: tr('Delete'),
-                    color: AppColors.danger,
-                    icon: const Icon(AppIcons.delete, size: 20),
-                    onPressed: () {
-                      cubit.deletePicture(sel.para, sel.ordinal);
-                      paper.release();
-                    },
-                  ),
-                ],
+              child: IconButtonTheme(
+                data: IconButtonThemeData(style: IconButton.styleFrom(visualDensity: VisualDensity.compact)),
+                child: Row(
+                  children: [
+                    align('left', AppIcons.alignLeft),
+                    align('center', AppIcons.alignCenter),
+                    align('right', AppIcons.alignRight),
+                    IconButton(
+                      key: const ValueKey('pic-smaller'),
+                      tooltip: tr('Smaller'),
+                      icon: const Icon(Icons.remove_circle_outline, size: 22),
+                      onPressed: () => cubit.resizePicture(sel.para, sel.ordinal, pic.widthPt * 0.85),
+                    ),
+                    IconButton(
+                      key: const ValueKey('pic-larger'),
+                      tooltip: tr('Larger'),
+                      icon: const Icon(Icons.add_circle_outline, size: 22),
+                      onPressed: () => cubit.resizePicture(sel.para, sel.ordinal, pic.widthPt * 1.15),
+                    ),
+                    IconButton(
+                      key: const ValueKey('pic-beside'),
+                      tooltip: tr('Add picture beside'),
+                      icon: const Icon(Icons.view_column_outlined, size: 22),
+                      onPressed: () => onPicture(sel.para, beside: sel.ordinal),
+                    ),
+                    IconButton(
+                      key: const ValueKey('pic-delete'),
+                      tooltip: tr('Delete'),
+                      color: AppColors.danger,
+                      icon: const Icon(AppIcons.delete, size: 20),
+                      onPressed: () {
+                        cubit.deletePicture(sel.para, sel.ordinal);
+                        paper.release();
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
           FilledButton(
             key: const ValueKey('pic-done'),
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14)),
             onPressed: paper.clearPicture,
             child: const Text('Done'),
           ),

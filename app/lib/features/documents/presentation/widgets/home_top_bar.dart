@@ -151,8 +151,8 @@ class _CoinsPill extends StatelessWidget {
         color: Colors.transparent,
         child: Ink(
           decoration: ShapeDecoration(
-            shape: const StadiumBorder(),
-            gradient: const LinearGradient(colors: [Color(0xFFFBBF24), Color(0xFFF97316)]),
+            color: Colors.white,
+            shape: StadiumBorder(side: BorderSide(color: const Color(0xFFF59E0B).withValues(alpha: 0.7), width: 1.2)),
           ),
           child: InkWell(
             key: const ValueKey('top-coins'),
@@ -169,7 +169,7 @@ class _CoinsPill extends StatelessWidget {
                     const SizedBox(width: 5),
                     Text(
                       '$balance',
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.ink),
                     ),
                   ],
                 ),

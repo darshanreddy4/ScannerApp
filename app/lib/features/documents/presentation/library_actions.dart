@@ -29,7 +29,7 @@ Color libraryKindColor(LibraryFileKind kind) => switch (kind) {
   LibraryFileKind.excel => const Color(0xFF16A34A),
   LibraryFileKind.powerpoint => const Color(0xFFEA580C),
   LibraryFileKind.text => AppColors.inkMuted,
-  LibraryFileKind.image => AppColors.primary,
+  LibraryFileKind.image => const Color(0xFF7C3AED),
   LibraryFileKind.other => AppColors.inkMuted,
 };
 
@@ -58,11 +58,17 @@ Future<void> openLibraryFile(BuildContext context, ScannedDocument doc) async {
     case LibraryFileKind.word:
       await context.push('/docx-edit', extra: target);
     case LibraryFileKind.excel:
-      await context.push('/sheet', extra: SheetArgs(path: path, libraryId: doc.id));
+      await context.push(
+        '/sheet',
+        extra: SheetArgs(path: path, libraryId: doc.id),
+      );
     case LibraryFileKind.powerpoint:
       await context.push('/slides', extra: target);
     case LibraryFileKind.pdf:
-      await context.push('/reader', extra: ReaderArgs(path: path, kind: ImportKind.pdf, libraryId: doc.id));
+      await context.push(
+        '/reader',
+        extra: ReaderArgs(path: path, kind: ImportKind.pdf, libraryId: doc.id),
+      );
     case LibraryFileKind.text:
       await context.push('/text-file', extra: target);
     case LibraryFileKind.image:

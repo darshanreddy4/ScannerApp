@@ -41,6 +41,8 @@ class DocumentSignerProcessor implements DocumentSigner {
     required SignPlacement placement,
     required List<int> pages,
     required String outputDir,
+    Map<int, SignPlacement> placements = const {},
+    InkColor? ink,
     void Function(int done, int total)? onProgress,
   }) => guard(() async {
     if (pages.isEmpty || pages.any((i) => i < 0 || i >= document.pages.length)) throw const ExportFailure('Choose the page to sign.');
@@ -60,7 +62,7 @@ class DocumentSignerProcessor implements DocumentSigner {
         continue;
       }
       final out = p.join(dir.path, '${document.name.replaceAll(RegExp(r'[^\w\-. ]', unicode: true), '_')}_signed_$unique-$i.jpg');
-      final size = await _signPageInBackground(original, signaturePath, out, placement);
+      final size = await _signPageInBackground(original, signaturePath, out, placements[i] ?? placement, ink?.argb);
       sources.add(PageSource(path: out, width: size.width, height: size.height));
       onProgress?.call(++done, signing.length);
     }
@@ -84,11 +86,12 @@ class DocumentSignerProcessor implements DocumentSigner {
 }
 
 /// Top level, so the isolate closure holds only these values and not the caller's progress callback, which cannot be sent.
-Future<({int width, int height})> _signPageInBackground(String pagePath, String signaturePath, String outputPath, SignPlacement placement) =>
-    Isolate.run(() => signPage(pagePath, signaturePath, outputPath, placement));
+Future<({int width, int height})> _signPageInBackground(String pagePath, String signaturePath, String outputPath, SignPlacement placement, int? inkArgb) =>
+    Isolate.run(() => signPage(pagePath, signaturePath, outputPath, placement, inkArgb: inkArgb));
 
-/// Draws the signature on a page picture and saves it as JPG. Runs in a background isolate.
-({int width, int height}) signPage(String pagePath, String signaturePath, String outputPath, SignPlacement placement) {
+/// Draws the signature on a page picture and saves it as JPG; a non-null [inkArgb] repaints the signature in that colour. Runs in a
+/// background isolate.
+({int width, int height}) signPage(String pagePath, String signaturePath, String outputPath, SignPlacement placement, {int? inkArgb}) {
   var page = img.decodeImage(File(pagePath).readAsBytesSync());
   if (page == null) throw const FormatException('Unsupported or damaged image');
   page = img.bakeOrientation(page);
@@ -100,6 +103,15 @@ Future<({int width, int height})> _signPageInBackground(String pagePath, String 
   }
   final signature = img.decodeImage(File(signaturePath).readAsBytesSync());
   if (signature == null) throw const FormatException('Damaged signature');
+  if (inkArgb != null && signature.hasAlpha) {
+    final r = (inkArgb >> 16) & 0xFF, g = (inkArgb >> 8) & 0xFF, b = inkArgb & 0xFF;
+    for (final px in signature) {
+      px
+        ..r = r
+        ..g = g
+        ..b = b;
+    }
+  }
 
   final aspect = signature.width / signature.height;
   final fitted = placement.clamped(aspect: aspect, pageAspect: page.width / page.height);

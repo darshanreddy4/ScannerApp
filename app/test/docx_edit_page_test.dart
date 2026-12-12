@@ -164,6 +164,62 @@ void main() {
     expect(find.byKey(const ValueKey('docx-format-bar')), findsNothing);
   });
 
+  testWidgets('a blank document opens ready for typing, and a tap anywhere on the page types there', (tester) async {
+    final file = File('${work.path}/blank.docx')..writeAsBytesSync(buildDocx([DocPara('')]));
+    await open(tester, path: file.path);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('docx-paragraph-field')), findsOneWidget, reason: 'the cursor is on the first line without a tap');
+
+    await tester.tap(find.byKey(const ValueKey('para-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('docx-paragraph-field')), findsNothing);
+    final page = tester.getRect(find.byKey(const ValueKey('docx-paper')));
+    await tester.tapAt(Offset(page.center.dx, page.bottom - 40));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('docx-paragraph-field')), findsOneWidget, reason: 'a tap on the empty page starts typing');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pictures in one paragraph stand side by side, and a chosen picture offers to add another beside it', (tester) async {
+    final cubit = await open(tester);
+    final png = Uint8List.fromList(img.encodePng(img.Image(width: 100, height: 50)));
+    final at = cubit.addPicture(0, png, extension: 'png', pixelWidth: 100, pixelHeight: 50);
+    cubit.addPictureBeside(at, 0, png, extension: 'png', pixelWidth: 100, pixelHeight: 50);
+    await tester.pumpAndSettle();
+    final a = tester.getRect(find.byKey(ValueKey('docx-pic-$at-0'))), b = tester.getRect(find.byKey(ValueKey('docx-pic-$at-1')));
+    expect(b.left, greaterThanOrEqualTo(a.right), reason: 'the second picture is to the right of the first');
+    expect(b.top, closeTo(a.top, 0.5), reason: 'on the same line');
+
+    await tester.tap(find.byKey(ValueKey('docx-pic-$at-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pic-beside')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a tap below the last line continues it, and a tap below a closing picture opens a new line', (tester) async {
+    final cubit = await open(tester);
+    final lastBefore = cubit.state.blocks.whereType<ParaBlock>().last;
+    var page = tester.getRect(find.byKey(const ValueKey('docx-paper')));
+    await tester.tapAt(Offset(page.center.dx, page.bottom - 30));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('docx-paragraph-field')), findsOneWidget);
+    final field = tester.widget<TextField>(find.byKey(const ValueKey('docx-paragraph-field')));
+    expect(field.controller!.text.replaceAll('\u200B', ''), lastBefore.text, reason: 'it is the last paragraph that opens');
+
+    await tester.tap(find.byKey(const ValueKey('para-done')));
+    await tester.pumpAndSettle();
+    final count = cubit.document.paragraphCount;
+    final last = cubit.state.blocks.whereType<ParaBlock>().last;
+    cubit.addPicture(last.index, Uint8List.fromList(img.encodePng(img.Image(width: 100, height: 50))), extension: 'png', pixelWidth: 100, pixelHeight: 50);
+    await tester.pumpAndSettle();
+    page = tester.getRect(find.byKey(const ValueKey('docx-paper')));
+    await tester.tapAt(Offset(page.center.dx, page.bottom - 30));
+    await tester.pumpAndSettle();
+    expect(cubit.document.paragraphCount, count + 2, reason: 'the picture paragraph and a new empty paragraph under it');
+    expect(find.byKey(const ValueKey('docx-paragraph-field')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a picture can be dragged to another place in the document', (tester) async {
     final cubit = await open(tester);
     final at = cubit.addPicture(0, Uint8List.fromList(img.encodePng(img.Image(width: 100, height: 50))), extension: 'png', pixelWidth: 100, pixelHeight: 50);

@@ -140,6 +140,8 @@ class _Signer implements DocumentSigner {
   final bool pdf;
   List<int> lastPages = const [];
   SignPlacement? lastPlacement;
+  Map<int, SignPlacement> lastPlacements = const {};
+  InkColor? lastInk;
   String? lastSignature;
 
   @override
@@ -153,10 +155,14 @@ class _Signer implements DocumentSigner {
     required SignPlacement placement,
     required List<int> pages,
     required String outputDir,
+    Map<int, SignPlacement> placements = const {},
+    InkColor? ink,
     void Function(int, int)? onProgress,
   }) async {
     lastPages = pages;
     lastPlacement = placement;
+    lastPlacements = placements;
+    lastInk = ink;
     lastSignature = signaturePath;
     onProgress?.call(pages.length, pages.length);
     return Ok(
@@ -319,6 +325,70 @@ void main() {
       c.setTarget(SignPages.allPages);
       await c.sign();
       expect(signer.lastPages, [0, 1, 2]);
+    });
+
+    test('each page keeps its own place: a corner on the first page and the top on the second', () async {
+      store.add();
+      final signer = _Signer(pagePictures(2));
+      final c = make(signer);
+      await c.loadSignatures();
+      await c.open('/x.pdf');
+      c.setTarget(SignPages.allPages);
+      c.placeAt(SignCorner.bottomRight);
+      final first = c.state.placement;
+      expect(first.centerX, greaterThan(0.5));
+      expect(first.centerY, greaterThan(0.5));
+      c.setPage(1);
+      c.placeAt(SignCorner.topLeft);
+      expect(c.state.placement.centerX, lessThan(0.5));
+      expect(c.state.placement.centerY, lessThan(0.5));
+      c.setPage(0);
+      expect(c.state.placement, first, reason: 'the first page was not changed by the second');
+      await c.sign();
+      expect(signer.lastPages, [0, 1]);
+      expect(signer.lastPlacements[0]!.centerY, greaterThan(0.5));
+      expect(signer.lastPlacements[1]!.centerY, lessThan(0.5));
+    });
+
+    test('one place can be given to every page, and the pages to sign can be ticked one by one', () async {
+      store.add();
+      final signer = _Signer(pagePictures(3));
+      final c = make(signer);
+      await c.loadSignatures();
+      await c.open('/x.pdf');
+      c.placeAt(SignCorner.middle);
+      c.samePlaceOnEveryPage();
+      expect([for (var i = 0; i < 3; i++) c.state.placementOf(i)].toSet().length, 1);
+      expect(c.state.pagesToSign, [2], reason: 'the last page, as at the start');
+      c.setPage(0);
+      c.toggleCurrentPage();
+      expect(c.state.target, SignPages.chosen);
+      expect(c.state.pagesToSign, [0, 2]);
+      c.toggleCurrentPage();
+      expect(c.state.pagesToSign, [2]);
+      c.toggleCurrentPage();
+      c.setPage(2);
+      c.toggleCurrentPage();
+      expect(c.state.pagesToSign, [0]);
+      c.setPage(0);
+      c.toggleCurrentPage();
+      expect(c.state.pagesToSign, isEmpty);
+      await c.sign();
+      expect(c.state.failure!.message, 'Choose the page to sign.');
+      expect(signer.lastPages, isEmpty, reason: 'nothing was sent to be signed');
+    });
+
+    test('the ink colour is passed on and starts again with a new file', () async {
+      store.add();
+      final signer = _Signer(pagePictures(1));
+      final c = make(signer);
+      await c.loadSignatures();
+      await c.open('/x.pdf');
+      c.setInk(InkColor.blue);
+      await c.sign();
+      expect(signer.lastInk, InkColor.blue);
+      await c.open('/y.pdf');
+      expect(c.state.ink, isNull);
     });
 
     test('changing anything clears the earlier result', () async {
@@ -543,6 +613,37 @@ void main() {
         expect(signed, findsOneWidget);
         expect(signer.lastPages, [2], reason: 'last page is the default for a PDF');
         expect(find.textContaining('signature added to 1 of 3 pages'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final width in [320.0, 400.0]) {
+      testWidgets('the place chips, the page switch and the ink colours work at ${width.toInt()} px', (tester) async {
+        store.add();
+        final signer = _Signer(pagePictures(2));
+        await setUpPage(tester, const SignDocumentPage(), width: width, signer: signer);
+        final cubit = tester.element(find.byType(Scaffold).first).read<SignDocumentCubit>();
+        await tester.runAsync(() => cubit.open('/x.pdf'));
+        await tester.pump();
+
+        Future<void> tap(Finder f, {double by = 200}) async {
+          await tester.scrollUntilVisible(f, by, scrollable: find.byType(Scrollable).first);
+          await tester.ensureVisible(f);
+          await tester.pump();
+          await tester.tap(f);
+          await tester.pump();
+        }
+
+        await tap(find.byKey(const ValueKey('place-topLeft')));
+        expect(cubit.state.placement.centerY, lessThan(0.3));
+        expect(cubit.state.placement.centerX, lessThan(0.5));
+        await tap(find.byKey(const ValueKey('sign-this-page')), by: -200);
+        expect(cubit.state.target, SignPages.chosen);
+        expect(cubit.state.pagesToSign, [0, 1]);
+        await tap(find.byKey(const ValueKey('ink-blue')));
+        expect(cubit.state.ink, InkColor.blue);
+        await tap(find.byKey(const ValueKey('ink-original')));
+        expect(cubit.state.ink, isNull);
         expect(tester.takeException(), isNull);
       });
     }

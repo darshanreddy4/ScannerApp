@@ -318,8 +318,10 @@ class SignDocumentState extends Equatable {
     this.signatures = const [],
     this.selected,
     this.page = 0,
-    this.placement = const SignPlacement(),
+    this.placements = const {},
     this.target = SignPages.thisPage,
+    this.chosen = const {},
+    this.ink,
     this.status = SignStatus.idle,
     this.done = 0,
     this.total = 0,
@@ -331,8 +333,16 @@ class SignDocumentState extends Equatable {
   final List<SavedSignature> signatures;
   final SavedSignature? selected;
   final int page;
-  final SignPlacement placement;
+
+  /// Where the signature stands on the pages the person moved it on; the other pages use the usual place.
+  final Map<int, SignPlacement> placements;
   final SignPages target;
+
+  /// The pages that get the signature when [target] is [SignPages.chosen].
+  final Set<int> chosen;
+
+  /// The colour the signature is drawn in; null keeps its own.
+  final InkColor? ink;
   final SignStatus status;
   final int done;
   final int total;
@@ -342,13 +352,22 @@ class SignDocumentState extends Equatable {
   int get pageCount => document?.pages.length ?? 0;
   bool get busy => status == SignStatus.opening || status == SignStatus.signing;
 
+  /// Where the signature stands on the page being shown.
+  SignPlacement get placement => placementOf(page);
+  SignPlacement placementOf(int page) => placements[page] ?? const SignPlacement();
+
+  /// The pages that will be signed.
+  List<int> get pagesToSign => pageCount == 0 ? const [] : target.resolve(current: page, count: pageCount, chosen: chosen);
+
   SignDocumentState copyWith({
     Object? document = _keep,
     List<SavedSignature>? signatures,
     Object? selected = _keep,
     int? page,
-    SignPlacement? placement,
+    Map<int, SignPlacement>? placements,
     SignPages? target,
+    Set<int>? chosen,
+    Object? ink = _keep,
     SignStatus? status,
     int? done,
     int? total,
@@ -359,8 +378,10 @@ class SignDocumentState extends Equatable {
     signatures: signatures ?? this.signatures,
     selected: identical(selected, _keep) ? this.selected : selected as SavedSignature?,
     page: page ?? this.page,
-    placement: placement ?? this.placement,
+    placements: placements ?? this.placements,
     target: target ?? this.target,
+    chosen: chosen ?? this.chosen,
+    ink: identical(ink, _keep) ? this.ink : ink as InkColor?,
     status: status ?? this.status,
     done: done ?? this.done,
     total: total ?? this.total,
@@ -377,8 +398,10 @@ class SignDocumentState extends Equatable {
     signatures.map((s) => s.id).toList(),
     selected?.id,
     page,
-    placement,
+    placements,
     target,
+    chosen,
+    ink,
     status,
     done,
     total,
@@ -421,7 +444,9 @@ class SignDocumentCubit extends Cubit<SignDocumentState> {
       state.copyWith(
         document: doc,
         page: 0,
-        placement: const SignPlacement(),
+        placements: const {},
+        chosen: const {},
+        ink: null,
         target: doc.pages.length > 1 ? SignPages.lastPage : SignPages.thisPage,
         status: SignStatus.idle,
         result: null,
@@ -431,21 +456,44 @@ class SignDocumentCubit extends Cubit<SignDocumentState> {
 
   void select(SavedSignature signature) => _edit((s) => s.copyWith(selected: signature));
   void setPage(int page) => _edit((s) => s.copyWith(page: page.clamp(0, s.pageCount - 1)));
-  void setTarget(SignPages target) => _edit((s) => s.copyWith(target: target));
 
-  /// Moves the signature by a share of the page width and height.
-  void move(double dxShare, double dyShare) => _edit(
-    (s) => s.copyWith(
-      placement: _fit(s, s.placement.copyWith(centerX: s.placement.centerX + dxShare, centerY: s.placement.centerY + dyShare)),
-    ),
-  );
+  /// Picking [SignPages.chosen] starts from the pages that were going to be signed.
+  void setTarget(SignPages target) => _edit((s) => s.copyWith(target: target, chosen: target == SignPages.chosen ? s.pagesToSign.toSet() : s.chosen));
 
-  void resize(double width) => _edit((s) => s.copyWith(placement: _fit(s, s.placement.copyWith(width: width))));
+  /// Adds the page being shown to the pages that get the signature, or takes it off.
+  void toggleCurrentPage() => _edit((s) {
+    final now = s.pagesToSign.toSet();
+    now.contains(s.page) ? now.remove(s.page) : now.add(s.page);
+    return s.copyWith(target: SignPages.chosen, chosen: now);
+  });
 
-  SignPlacement _fit(SignDocumentState s, SignPlacement placement) {
+  /// The colour the signature is drawn in; null keeps its own.
+  void setInk(InkColor? ink) => _edit((s) => s.copyWith(ink: ink));
+
+  /// Moves the signature of the page being shown by a share of the page width and height.
+  void move(double dxShare, double dyShare) => _edit((s) {
+    final now = s.placement;
+    return _with(s, s.page, now.copyWith(centerX: now.centerX + dxShare, centerY: now.centerY + dyShare));
+  });
+
+  void resize(double width) => _edit((s) => _with(s, s.page, s.placement.copyWith(width: width)));
+
+  /// Puts the signature of the page being shown in [corner].
+  void placeAt(SignCorner corner) => _edit((s) {
+    final sig = s.selected, doc = s.document;
+    if (sig == null || doc == null) return s;
+    return _with(s, s.page, SignPlacement.inCorner(corner, width: s.placement.width, aspect: sig.aspect, pageAspect: doc.aspectOf(s.page)));
+  });
+
+  /// Gives every page the place and size of the page being shown.
+  void samePlaceOnEveryPage() => _edit((s) => s.copyWith(placements: {for (var i = 0; i < s.pageCount; i++) i: s.placement}));
+
+  SignDocumentState _with(SignDocumentState s, int page, SignPlacement placement) => s.copyWith(placements: {...s.placements, page: _fit(s, page, placement)});
+
+  SignPlacement _fit(SignDocumentState s, int page, SignPlacement placement) {
     final sig = s.selected, doc = s.document;
     if (sig == null || doc == null) return placement;
-    return placement.clamped(aspect: sig.aspect, pageAspect: doc.aspectOf(s.page));
+    return placement.clamped(aspect: sig.aspect, pageAspect: doc.aspectOf(page));
   }
 
   void clearFailure() {
@@ -464,13 +512,19 @@ class SignDocumentCubit extends Cubit<SignDocumentState> {
       emit(state.copyWith(failure: const ExportFailure('Create a signature first.')));
       return;
     }
-    final pages = state.target.resolve(current: state.page, count: doc.pages.length);
+    final pages = state.pagesToSign;
+    if (pages.isEmpty) {
+      emit(state.copyWith(failure: const ExportFailure('Choose the page to sign.')));
+      return;
+    }
     emit(state.copyWith(status: SignStatus.signing, done: 0, total: pages.length, result: null, failure: null));
     final dir = p.join((await _outputDir()).path, 'signed');
     final result = await _signer.sign(
       document: doc,
       signaturePath: sig.path,
-      placement: _fit(state, state.placement),
+      placement: _fit(state, state.page, state.placement),
+      placements: {for (final i in pages) i: _fit(state, i, state.placementOf(i))},
+      ink: state.ink,
       pages: pages,
       outputDir: dir,
       onProgress: (done, total) {

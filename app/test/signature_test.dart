@@ -472,6 +472,41 @@ void main() {
       expect(out.getPixel(100, 400).g, greaterThan(240));
     });
 
+    test('a page can have its own place for the signature, and the ink colour can be changed', () async {
+      final doc = (await signer.open(pages.first)).valueOrNull!;
+      final r = (await signer.sign(
+        document: doc,
+        signaturePath: sig,
+        placement: const SignPlacement(centerX: 0.5, centerY: 0.5, width: 0.3),
+        placements: {0: SignPlacement.inCorner(SignCorner.topLeft, width: 0.3, aspect: 200 / 80, pageAspect: 600 / 800)},
+        ink: InkColor.blue,
+        pages: [0],
+        outputDir: p.join(dir.path, 'o4'),
+      )).valueOrNull!;
+      final out = img.decodeJpg(File(r.path).readAsBytesSync())!;
+      expect(out.getPixel(300, 400).g, greaterThan(240), reason: 'the middle is empty: this page has its own place');
+      final corner = out.getPixel(100, 60);
+      expect(corner.b, greaterThan(corner.r + 40), reason: 'the red signature is drawn in blue ink');
+      expect(corner.r, lessThan(90));
+    });
+
+    test('corners keep the signature on the page, a small way from the edge', () {
+      for (final c in SignCorner.values) {
+        final pl = SignPlacement.inCorner(c, width: 0.3, aspect: 2.5, pageAspect: 0.75);
+        final h = pl.width / 2.5 * 0.75;
+        expect(pl.centerX - pl.width / 2, greaterThanOrEqualTo(0), reason: c.name);
+        expect(pl.centerX + pl.width / 2, lessThanOrEqualTo(1), reason: c.name);
+        expect(pl.centerY - h / 2, greaterThanOrEqualTo(0), reason: c.name);
+        expect(pl.centerY + h / 2, lessThanOrEqualTo(1), reason: c.name);
+      }
+      final tl = SignPlacement.inCorner(SignCorner.topLeft, width: 0.3, aspect: 2.5, pageAspect: 0.75);
+      final br = SignPlacement.inCorner(SignCorner.bottomRight, width: 0.3, aspect: 2.5, pageAspect: 0.75);
+      expect(tl.centerX, lessThan(0.5));
+      expect(tl.centerY, lessThan(0.5));
+      expect(br.centerX, greaterThan(0.5));
+      expect(br.centerY, greaterThan(0.5));
+    });
+
     test('transparent parts of the signature let the page show through', () async {
       final signature = img.Image(width: 100, height: 40, numChannels: 4);
       img.fill(signature, color: img.ColorRgba8(0, 0, 0, 0));

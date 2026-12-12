@@ -10,6 +10,7 @@ import 'lang/coinsui.dart';
 import 'lang/redactcolor.dart';
 import 'lang/docpage.dart';
 import 'lang/comparepdf.dart';
+import 'lang/signtour.dart';
 import 'lang/cvdesigns.dart';
 import 'lang/sharepdf.dart';
 import 'lang/coinsv2.dart';
@@ -75,6 +76,7 @@ const Map<String, Map<String, String>> translations = {
     ...hiRedactColor,
     ...hiDocPage,
     ...hiComparePdf,
+    ...hiSignTour,
     ...hiUpi,
   },
   'es': {
@@ -101,6 +103,7 @@ const Map<String, Map<String, String>> translations = {
     ...esRedactColor,
     ...esDocPage,
     ...esComparePdf,
+    ...esSignTour,
   },
   'fr': {
     ...frTexts,
@@ -126,6 +129,7 @@ const Map<String, Map<String, String>> translations = {
     ...frRedactColor,
     ...frDocPage,
     ...frComparePdf,
+    ...frSignTour,
   },
   'de': {
     ...deTexts,
@@ -151,6 +155,7 @@ const Map<String, Map<String, String>> translations = {
     ...deRedactColor,
     ...deDocPage,
     ...deComparePdf,
+    ...deSignTour,
   },
   'pt': {
     ...ptTexts,
@@ -176,6 +181,7 @@ const Map<String, Map<String, String>> translations = {
     ...ptRedactColor,
     ...ptDocPage,
     ...ptComparePdf,
+    ...ptSignTour,
   },
   'ar': {
     ...arTexts,
@@ -200,6 +206,7 @@ const Map<String, Map<String, String>> translations = {
     ...arRedactColor,
     ...arDocPage,
     ...arComparePdf,
+    ...arSignTour,
   },
   'ur': {
     ...urTexts,
@@ -214,6 +221,7 @@ const Map<String, Map<String, String>> translations = {
     ...urRedactColor,
     ...urDocPage,
     ...urComparePdf,
+    ...urSignTour,
     ...urWords,
     ...urStamps,
     ...urCards,
@@ -238,6 +246,7 @@ const Map<String, Map<String, String>> translations = {
     ...zhRedactColor,
     ...zhDocPage,
     ...zhComparePdf,
+    ...zhSignTour,
     ...zhWords,
     ...zhStamps,
     ...zhCards,
@@ -262,6 +271,7 @@ const Map<String, Map<String, String>> translations = {
     ...jaRedactColor,
     ...jaDocPage,
     ...jaComparePdf,
+    ...jaSignTour,
     ...jaWords,
     ...jaStamps,
     ...jaCards,
@@ -287,6 +297,7 @@ const Map<String, Map<String, String>> translations = {
     ...knRedactColor,
     ...knDocPage,
     ...knComparePdf,
+    ...knSignTour,
     ...knWords,
     ...knStamps,
     ...knCards,
@@ -312,6 +323,7 @@ const Map<String, Map<String, String>> translations = {
     ...mrRedactColor,
     ...mrDocPage,
     ...mrComparePdf,
+    ...mrSignTour,
     ...mrWords,
     ...mrStamps,
     ...mrCards,
@@ -336,6 +348,7 @@ const Map<String, Map<String, String>> translations = {
     ...taRedactColor,
     ...taDocPage,
     ...taComparePdf,
+    ...taSignTour,
     ...taWords,
     ...taStamps,
     ...taCards,
@@ -361,6 +374,7 @@ const Map<String, Map<String, String>> translations = {
     ...teRedactColor,
     ...teDocPage,
     ...teComparePdf,
+    ...teSignTour,
     ...teWords,
     ...teStamps,
     ...teCards,
@@ -386,6 +400,7 @@ const Map<String, Map<String, String>> translations = {
     ...mlRedactColor,
     ...mlDocPage,
     ...mlComparePdf,
+    ...mlSignTour,
     ...mlWords,
     ...mlStamps,
     ...mlCards,
@@ -422,6 +437,7 @@ const Map<String, Map<String, String>> translations = {
     ...itRedactColor,
     ...itDocPage,
     ...itComparePdf,
+    ...itSignTour,
   },
   'nl': {
     ...nlTexts,
@@ -447,6 +463,7 @@ const Map<String, Map<String, String>> translations = {
     ...nlRedactColor,
     ...nlDocPage,
     ...nlComparePdf,
+    ...nlSignTour,
   },
   'pl': {
     ...plTexts,
@@ -472,6 +489,7 @@ const Map<String, Map<String, String>> translations = {
     ...plRedactColor,
     ...plDocPage,
     ...plComparePdf,
+    ...plSignTour,
   },
   'tr': {
     ...trTexts,
@@ -497,6 +515,7 @@ const Map<String, Map<String, String>> translations = {
     ...trRedactColor,
     ...trDocPage,
     ...trComparePdf,
+    ...trSignTour,
   },
   'ru': {
     ...ruTexts,
@@ -522,5 +541,6 @@ const Map<String, Map<String, String>> translations = {
     ...ruRedactColor,
     ...ruDocPage,
     ...ruComparePdf,
+    ...ruSignTour,
   },
 };

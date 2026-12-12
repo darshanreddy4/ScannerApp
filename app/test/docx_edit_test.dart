@@ -262,6 +262,46 @@ void main() {
     expect(paragraphs(d).length, before);
   });
 
+  test('a picture can be put beside another one in the same paragraph, as high as it, and survives saving and undo', () {
+    final d = openSample();
+    final at = d.insertPictureAfter(0, png(200, 100), extension: 'png', pixelWidth: 200, pixelHeight: 100);
+    final first = paragraphs(d)[at].pictures.single;
+    final count = paragraphs(d).length;
+    final ordinal = d.insertPictureBeside(at, 0, png(50, 100), extension: 'png', pixelWidth: 50, pixelHeight: 100);
+    expect(ordinal, 1);
+    expect(paragraphs(d).length, count, reason: 'no new paragraph: the pictures share a line');
+    final row = paragraphs(d)[at].pictures;
+    expect(row, hasLength(2));
+    expect(row[1].heightPt, closeTo(row[0].heightPt, 0.01));
+    expect(row[1].widthPt, closeTo(row[0].heightPt / 2, 0.01), reason: 'the new picture keeps its own shape');
+    expect(row[0].widthPt, closeTo(first.widthPt, 0.01));
+
+    final again = DocxDocument.open(d.save());
+    expect(paragraphs(again).firstWhere((p) => p.pictures.length == 2).pictures, hasLength(2));
+
+    d.undo();
+    expect(paragraphs(d)[at].pictures, hasLength(1));
+  });
+
+  test('pictures that no longer fit the width of the text are all made smaller together', () {
+    final d = openSample();
+    final at = d.insertPictureAfter(0, png(2000, 1000), extension: 'png', pixelWidth: 2000, pixelHeight: 1000);
+    d.insertPictureBeside(at, 0, png(2000, 1000), extension: 'png', pixelWidth: 2000, pixelHeight: 1000);
+    d.insertPictureBeside(at, 1, png(2000, 1000), extension: 'png', pixelWidth: 2000, pixelHeight: 1000);
+    final row = paragraphs(d)[at].pictures;
+    expect(row, hasLength(3));
+    final room = d.pageLayout.textWidthPt;
+    expect(row.fold<double>(0, (s, p) => s + p.widthPt), lessThanOrEqualTo(room));
+    expect(row[0].widthPt, closeTo(row[1].widthPt, 0.01));
+    expect(row[0].widthPt / row[0].heightPt, closeTo(2, 0.01), reason: 'the shape is kept');
+  });
+
+  test('a picture cannot be put beside one that is not there', () {
+    final d = openSample();
+    expect(d.insertPictureBeside(0, 0, png(2, 2), extension: 'png', pixelWidth: 2, pixelHeight: 2), isNull);
+    expect(d.insertPictureBeside(999, 0, png(2, 2), extension: 'png', pixelWidth: 2, pixelHeight: 2), isNull);
+  });
+
   test('a wide picture is made to fit the page and keeps its shape; only PNG and JPEG are taken', () {
     final d = openSample();
     final created = d.insertPictureAfter(0, png(2000, 1000), extension: 'jpeg', pixelWidth: 2000, pixelHeight: 1000);

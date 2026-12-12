@@ -56,12 +56,7 @@ Future<_Source?> _askSource(BuildContext context, {required String deviceLabel, 
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ListTile(
-          key: const ValueKey('source-device'),
-          leading: Icon(deviceIcon),
-          title: Text(deviceLabel),
-          onTap: () => Navigator.pop(ctx, _Source.device),
-        ),
+        ListTile(key: const ValueKey('source-device'), leading: Icon(deviceIcon), title: Text(deviceLabel), onTap: () => Navigator.pop(ctx, _Source.device)),
         ListTile(
           key: const ValueKey('source-library'),
           leading: const Icon(AppIcons.library),
@@ -187,7 +182,10 @@ class _LibraryPickerSheetState extends State<LibraryPickerSheet> {
     final folders = (await sl<ListFolders>()()).valueOrNull ?? const <Folder>[];
     if (!mounted) return;
     setState(() {
-      _docs = [for (final d in docs) if (libraryUseOf(d, widget.extensions) != null) d]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      _docs = [
+        for (final d in docs)
+          if (libraryUseOf(d, widget.extensions) != null) d,
+      ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       _folders = folders;
       _loading = false;
     });
@@ -224,7 +222,12 @@ class _LibraryPickerSheetState extends State<LibraryPickerSheet> {
       for (final d in _docs)
         if (searching ? (!lockedFolders.contains(d.folderId) && d.title.toLowerCase().contains(q)) : d.folderId == _folderId) d,
     ];
-    final folders = _folderId == null && !searching ? [for (final f in _folders) if (_countIn(f) > 0) f] : const <Folder>[];
+    final folders = _folderId == null && !searching
+        ? [
+            for (final f in _folders)
+              if (_countIn(f) > 0) f,
+          ]
+        : const <Folder>[];
 
     return Column(
       children: [
@@ -272,7 +275,9 @@ class _LibraryPickerSheetState extends State<LibraryPickerSheet> {
                         leading: const Icon(AppIcons.emptyDocs, color: AppColors.primary),
                         title: Text(f.name),
                         subtitle: Text('${_countIn(f)} item${_countIn(f) == 1 ? '' : 's'}'),
-                        trailing: f.locked ? const Icon(AppIcons.lock, size: 16, color: AppColors.inkMuted) : const Icon(AppIcons.back, size: 16, textDirection: TextDirection.rtl),
+                        trailing: f.locked
+                            ? const Icon(AppIcons.lock, size: 16, color: AppColors.inkMuted)
+                            : const Icon(AppIcons.back, size: 16, textDirection: TextDirection.rtl),
                         onTap: () => _openFolder(f),
                       ),
                     for (final d in shown) _tile(d),
@@ -308,7 +313,9 @@ class _LibraryPickerSheetState extends State<LibraryPickerSheet> {
       ),
       title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(detail),
-      trailing: widget.multiple ? Icon(order >= 0 ? Icons.check_circle : Icons.circle_outlined, color: order >= 0 ? AppColors.primary : AppColors.inkMuted) : null,
+      trailing: widget.multiple
+          ? Icon(order >= 0 ? Icons.check_circle : Icons.circle_outlined, color: order >= 0 ? AppColors.primary : AppColors.inkMuted)
+          : null,
       onTap: () => _tap(d),
     );
   }

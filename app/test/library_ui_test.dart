@@ -87,7 +87,12 @@ void main() {
 
   Future<ScannedDocument> scan(String title) async {
     final f = make('$title.jpg', title);
-    return _io(() async => (await repo.saveDocument(title: title, pages: [NewPage(imagePath: f.path, rawPath: f.path, width: 1, height: 1)])).valueOrNull!);
+    return _io(
+      () async => (await repo.saveDocument(
+        title: title,
+        pages: [NewPage(imagePath: f.path, rawPath: f.path, width: 1, height: 1)],
+      )).valueOrNull!,
+    );
   }
 
   /// Waits for real file and database work that fake time does not advance.
@@ -114,7 +119,10 @@ void main() {
                   await showModalBottomSheet<List<ScannedDocument>>(
                     context: context,
                     isScrollControlled: true,
-                    builder: (_) => FractionallySizedBox(heightFactor: 0.9, child: LibraryPickerSheet(extensions: extensions, multiple: multiple)),
+                    builder: (_) => FractionallySizedBox(
+                      heightFactor: 0.9,
+                      child: LibraryPickerSheet(extensions: extensions, multiple: multiple),
+                    ),
                   ),
                 ),
                 child: const Text('open'),
@@ -200,14 +208,33 @@ void main() {
           home: Scaffold(
             body: Row(
               children: [
-                SizedBox(width: 80, height: 100, child: DocThumb(document: word)),
-                SizedBox(width: 80, height: 100, child: DocThumb(document: receipt)),
+                SizedBox(
+                  width: 80,
+                  height: 100,
+                  child: Column(
+                    children: [
+                      Expanded(child: DocThumb(document: word)),
+                      DocTypeRibbon(document: word),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 80,
+                  height: 100,
+                  child: Column(
+                    children: [
+                      Expanded(child: DocThumb(document: receipt)),
+                      DocTypeRibbon(document: receipt),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
         ),
       );
-      expect(find.text('DOCX'), findsOneWidget);
+      expect(find.text('DOCX'), findsOneWidget, reason: 'the ribbon names the type of a file');
+      expect(find.text('SCAN'), findsOneWidget, reason: 'and a scan');
       expect(find.byType(Image), findsOneWidget);
     });
 

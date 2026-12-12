@@ -538,18 +538,57 @@ class DocxPaperState extends State<DocxPaper> {
     final stride = l.heightPt * k + kPageGap;
     return CustomPaint(
       painter: DocxSheetsPainter(layout: l, k: k, pages: _pages, header: widget.headerLines, footer: widget.footerLines),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(l.left * k, _topPt * k, l.right * k, 0),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: _pages * stride - kPageGap - _topPt * k),
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: widget.controller.clearPicture,
+      // A tap on the blank part of a page (margins, below the last line, an empty page) starts typing, as in a word processor.
+      child: GestureDetector(
+        key: const ValueKey('docx-blank-tap'),
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (d) => _tapBlank(d.globalPosition),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(l.left * k, _topPt * k, l.right * k, 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: _pages * stride - kPageGap - _topPt * k),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _blocks(widget.blocks, ranges, top: true)),
           ),
         ),
       ),
     );
+  }
+
+  /// Puts the cursor where a tap on the empty part of the page would expect it: at the end of the text when the tap is below it, at
+  /// the start when above, and a new line below a picture that ends the document.
+  void _tapBlank(Offset global) {
+    final c = widget.controller;
+    c.clearPicture();
+    ParaBlock? last, nearest;
+    var nearestGap = double.infinity, nearestTop = 0.0, nearestBottom = 0.0, lastBottom = 0.0;
+    for (final b in widget.blocks) {
+      if (b is! ParaBlock) continue;
+      final box = _keys[b.index]?.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final top = box.localToGlobal(Offset.zero).dy, bottom = top + box.size.height;
+      last = b;
+      lastBottom = bottom;
+      final gap = global.dy < top ? top - global.dy : (global.dy > bottom ? global.dy - bottom : 0.0);
+      if (gap < nearestGap) {
+        nearestGap = gap;
+        nearest = b;
+        nearestTop = top;
+        nearestBottom = bottom;
+      }
+    }
+    if (nearest == null || last == null) return;
+    // Below the last paragraph: a picture there needs a new line under it, text is simply continued.
+    if (global.dy > lastBottom && last.pictures.isNotEmpty) {
+      c.flush();
+      c.focus(context.read<DocxEditCubit>().addAfter(last.index), commit: false);
+      return;
+    }
+    if (nearest.text.isEmpty && nearest.pictures.isNotEmpty) return;
+    final end = nearest.text.length;
+    final side = (context.findRenderObject() as RenderBox?)?.globalToLocal(global).dx ?? 0;
+    final half = (context.size?.width ?? 0) / 2;
+    final offset = global.dy < nearestTop ? 0 : (global.dy > nearestBottom ? end : (side < half ? 0 : end));
+    c.focus(nearest.index, offset: offset);
   }
 
   List<Widget> _blocks(List<DocBlock> blocks, Map<int, List<(int, int, bool)>> ranges, {bool top = false}) {
@@ -930,20 +969,45 @@ class _ParaState extends State<_Para> {
                 Expanded(child: editing ? _field(base) : _display(base)),
               ],
             ),
-          for (var i = 0; i < b.pictures.length; i++)
-            _PictureView(
-              key: ValueKey('docx-pic-${b.index}-$i'),
-              paper: widget.paper,
-              para: b.index,
-              ordinal: i,
-              pic: b.pictures[i],
-              k: k,
-              align: switch (b.align) {
-                'center' => Alignment.center,
-                'right' => Alignment.centerRight,
-                _ => Alignment.centerLeft,
+          if (b.pictures.length > 1)
+            // Several pictures in one paragraph stand next to each other and wrap to the next line when the row is full, as in Word.
+            Wrap(
+              alignment: switch (b.align) {
+                'center' => WrapAlignment.center,
+                'right' => WrapAlignment.end,
+                _ => WrapAlignment.start,
               },
-            ),
+              spacing: 4 * k,
+              runSpacing: 4 * k,
+              children: [
+                for (var i = 0; i < b.pictures.length; i++)
+                  _PictureView(
+                    key: ValueKey('docx-pic-${b.index}-$i'),
+                    paper: widget.paper,
+                    para: b.index,
+                    ordinal: i,
+                    pic: b.pictures[i],
+                    k: k,
+                    align: Alignment.centerLeft,
+                    inline: true,
+                  ),
+              ],
+            )
+          else
+            for (var i = 0; i < b.pictures.length; i++)
+              _PictureView(
+                key: ValueKey('docx-pic-${b.index}-$i'),
+                paper: widget.paper,
+                para: b.index,
+                ordinal: i,
+                pic: b.pictures[i],
+                k: k,
+                align: switch (b.align) {
+                  'center' => Alignment.center,
+                  'right' => Alignment.centerRight,
+                  _ => Alignment.centerLeft,
+                },
+              ),
         ],
       ),
     );
@@ -975,13 +1039,25 @@ class _ParaState extends State<_Para> {
 }
 
 class _PictureView extends StatefulWidget {
-  const _PictureView({super.key, required this.paper, required this.para, required this.ordinal, required this.pic, required this.k, required this.align});
+  const _PictureView({
+    super.key,
+    required this.paper,
+    required this.para,
+    required this.ordinal,
+    required this.pic,
+    required this.k,
+    required this.align,
+    this.inline = false,
+  });
   final DocxPaperState paper;
   final int para;
   final int ordinal;
   final PicBlock pic;
   final double k;
   final Alignment align;
+
+  /// The picture is one of several in a row and takes only the room it needs.
+  final bool inline;
 
   @override
   State<_PictureView> createState() => _PictureViewState();
@@ -1052,29 +1128,27 @@ class _PictureViewState extends State<_PictureView> {
               ),
           ],
         );
-        return Align(
-          alignment: widget.align,
-          child: LongPressDraggable<({int para, int ordinal})>(
-            key: ValueKey('docx-pic-drag-${widget.para}-${widget.ordinal}'),
-            data: (para: widget.para, ordinal: widget.ordinal),
-            dragAnchorStrategy: pointerDragAnchorStrategy,
-            feedback: Opacity(
-              opacity: 0.8,
-              child: SizedBox(
-                width: math.min(width, 200),
-                child: Image.memory(bytes, fit: BoxFit.contain),
-              ),
+        final drag = LongPressDraggable<({int para, int ordinal})>(
+          key: ValueKey('docx-pic-drag-${widget.para}-${widget.ordinal}'),
+          data: (para: widget.para, ordinal: widget.ordinal),
+          dragAnchorStrategy: pointerDragAnchorStrategy,
+          feedback: Opacity(
+            opacity: 0.8,
+            child: SizedBox(
+              width: math.min(width, 200),
+              child: Image.memory(bytes, fit: BoxFit.contain),
             ),
-            childWhenDragging: Opacity(opacity: 0.3, child: image()),
-            onDragStarted: () {
-              controller.selectPicture(widget.para, widget.ordinal);
-              widget.paper.beginPictureDrag();
-            },
-            onDragUpdate: (d) => widget.paper.dragTo(d.globalPosition),
-            onDragEnd: (_) => widget.paper.endPictureDrag(widget.para, widget.ordinal),
-            child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => controller.selectPicture(widget.para, widget.ordinal), child: body),
           ),
+          childWhenDragging: Opacity(opacity: 0.3, child: image()),
+          onDragStarted: () {
+            controller.selectPicture(widget.para, widget.ordinal);
+            widget.paper.beginPictureDrag();
+          },
+          onDragUpdate: (d) => widget.paper.dragTo(d.globalPosition),
+          onDragEnd: (_) => widget.paper.endPictureDrag(widget.para, widget.ordinal),
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => controller.selectPicture(widget.para, widget.ordinal), child: body),
         );
+        return widget.inline ? drag : Align(alignment: widget.align, child: drag);
       },
     );
   }

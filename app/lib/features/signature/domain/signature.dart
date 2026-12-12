@@ -143,6 +143,23 @@ class SignPlacement {
   SignPlacement copyWith({double? centerX, double? centerY, double? width}) =>
       SignPlacement(centerX: centerX ?? this.centerX, centerY: centerY ?? this.centerY, width: width ?? this.width);
 
+  /// The signature of [width] (a share of the page width) standing in [corner], a small margin from the page edge.
+  static SignPlacement inCorner(SignCorner corner, {required double width, required double aspect, required double pageAspect, double margin = 0.04}) {
+    final w = width.clamp(minWidth, maxWidth);
+    final h = (w / aspect * pageAspect).clamp(0.0, 1.0);
+    final x = switch (corner) {
+      SignCorner.topLeft || SignCorner.bottomLeft => margin + w / 2,
+      SignCorner.topRight || SignCorner.bottomRight => 1 - margin - w / 2,
+      SignCorner.middle => 0.5,
+    };
+    final y = switch (corner) {
+      SignCorner.topLeft || SignCorner.topRight => margin + h / 2,
+      SignCorner.bottomLeft || SignCorner.bottomRight => 1 - margin - h / 2,
+      SignCorner.middle => 0.5,
+    };
+    return SignPlacement(centerX: x, centerY: y, width: w).clamped(aspect: aspect, pageAspect: pageAspect);
+  }
+
   @override
   bool operator ==(Object other) => other is SignPlacement && other.centerX == centerX && other.centerY == centerY && other.width == width;
 
@@ -150,19 +167,36 @@ class SignPlacement {
   int get hashCode => Object.hash(centerX, centerY, width);
 }
 
+/// Places a signature can be sent to with one tap.
+enum SignCorner {
+  topLeft('Top-left'),
+  topRight('Top-right'),
+  middle('Middle of page'),
+  bottomLeft('Bottom-left'),
+  bottomRight('Bottom-right');
+
+  const SignCorner(this.label);
+  final String label;
+}
+
 enum SignPages {
   thisPage('This page'),
   lastPage('Last page'),
-  allPages('Every page');
+  allPages('Every page'),
+  chosen('Chosen pages');
 
   const SignPages(this.label);
   final String label;
 
-  /// Zero-based pages that get the signature.
-  List<int> resolve({required int current, required int count}) => switch (this) {
+  /// Zero-based pages that get the signature; [chosen] are the pages the person ticked.
+  List<int> resolve({required int current, required int count, Set<int> chosen = const {}}) => switch (this) {
     SignPages.thisPage => [current.clamp(0, count - 1)],
     SignPages.lastPage => [count - 1],
     SignPages.allPages => [for (var i = 0; i < count; i++) i],
+    SignPages.chosen => [
+      for (var i = 0; i < count; i++)
+        if (chosen.contains(i)) i,
+    ],
   };
 }
 
@@ -192,13 +226,16 @@ abstract interface class DocumentSigner {
   /// Opens a PDF (one picture per page) or a photo.
   Future<Result<SignDocument>> open(String path);
 
-  /// Puts the signature on the chosen pages and saves a PDF (or, for a photo, a JPG).
+  /// Puts the signature on the chosen pages and saves a PDF (or, for a photo, a JPG). A page in [placements] has its own place for
+  /// the signature; the others use [placement]. A non-null [ink] draws the signature in that colour.
   Future<Result<SignedFile>> sign({
     required SignDocument document,
     required String signaturePath,
     required SignPlacement placement,
     required List<int> pages,
     required String outputDir,
+    Map<int, SignPlacement> placements = const {},
+    InkColor? ink,
     void Function(int done, int total)? onProgress,
   });
 }

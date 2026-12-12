@@ -23,6 +23,7 @@ const Map<String, String> hiDocPage = {
   'Smaller': 'छोटा',
   'Larger': 'बड़ा',
   'Add below': 'नीचे जोड़ें',
+  'Add picture beside': 'बगल में चित्र जोड़ें',
 };
 
 const Map<String, String> esDocPage = {
@@ -47,6 +48,7 @@ const Map<String, String> esDocPage = {
   'Smaller': 'Más pequeña',
   'Larger': 'Más grande',
   'Add below': 'Añadir debajo',
+  'Add picture beside': 'Añadir imagen al lado',
 };
 
 const Map<String, String> frDocPage = {
@@ -71,6 +73,7 @@ const Map<String, String> frDocPage = {
   'Smaller': 'Plus petite',
   'Larger': 'Plus grande',
   'Add below': 'Ajouter dessous',
+  'Add picture beside': 'Ajouter une image à côté',
 };
 
 const Map<String, String> deDocPage = {
@@ -95,6 +98,7 @@ const Map<String, String> deDocPage = {
   'Smaller': 'Kleiner',
   'Larger': 'Größer',
   'Add below': 'Darunter einfügen',
+  'Add picture beside': 'Bild daneben einfügen',
 };
 
 const Map<String, String> ptDocPage = {
@@ -119,6 +123,7 @@ const Map<String, String> ptDocPage = {
   'Smaller': 'Menor',
   'Larger': 'Maior',
   'Add below': 'Adicionar abaixo',
+  'Add picture beside': 'Adicionar imagem ao lado',
 };
 
 const Map<String, String> arDocPage = {
@@ -143,6 +148,7 @@ const Map<String, String> arDocPage = {
   'Smaller': 'أصغر',
   'Larger': 'أكبر',
   'Add below': 'أضف أسفله',
+  'Add picture beside': 'أضف صورة بجانبها',
 };
 
 const Map<String, String> urDocPage = {
@@ -167,6 +173,7 @@ const Map<String, String> urDocPage = {
   'Smaller': 'چھوٹا',
   'Larger': 'بڑا',
   'Add below': 'نیچے شامل کریں',
+  'Add picture beside': 'ساتھ تصویر شامل کریں',
 };
 
 const Map<String, String> zhDocPage = {
@@ -191,6 +198,7 @@ const Map<String, String> zhDocPage = {
   'Smaller': '缩小',
   'Larger': '放大',
   'Add below': '在下方添加',
+  'Add picture beside': '在旁边添加图片',
 };
 
 const Map<String, String> jaDocPage = {
@@ -215,6 +223,7 @@ const Map<String, String> jaDocPage = {
   'Smaller': '小さく',
   'Larger': '大きく',
   'Add below': '下に追加',
+  'Add picture beside': '横に画像を追加',
 };
 
 const Map<String, String> knDocPage = {
@@ -239,6 +248,7 @@ const Map<String, String> knDocPage = {
   'Smaller': 'ಚಿಕ್ಕದು',
   'Larger': 'ದೊಡ್ಡದು',
   'Add below': 'ಕೆಳಗೆ ಸೇರಿಸಿ',
+  'Add picture beside': 'ಪಕ್ಕದಲ್ಲಿ ಚಿತ್ರ ಸೇರಿಸಿ',
 };
 
 const Map<String, String> mrDocPage = {
@@ -263,6 +273,7 @@ const Map<String, String> mrDocPage = {
   'Smaller': 'लहान',
   'Larger': 'मोठे',
   'Add below': 'खाली जोडा',
+  'Add picture beside': 'बाजूला चित्र जोडा',
 };
 
 const Map<String, String> taDocPage = {
@@ -287,6 +298,7 @@ const Map<String, String> taDocPage = {
   'Smaller': 'சிறியது',
   'Larger': 'பெரியது',
   'Add below': 'கீழே சேர்',
+  'Add picture beside': 'அருகில் படம் சேர்',
 };
 
 const Map<String, String> teDocPage = {
@@ -311,6 +323,7 @@ const Map<String, String> teDocPage = {
   'Smaller': 'చిన్నది',
   'Larger': 'పెద్దది',
   'Add below': 'కింద జోడించు',
+  'Add picture beside': 'పక్కన చిత్రం జోడించు',
 };
 
 const Map<String, String> mlDocPage = {
@@ -335,6 +348,7 @@ const Map<String, String> mlDocPage = {
   'Smaller': 'ചെറുത്',
   'Larger': 'വലുത്',
   'Add below': 'താഴെ ചേർക്കുക',
+  'Add picture beside': 'അടുത്ത് ചിത്രം ചേർക്കുക',
 };
 
 const Map<String, String> itDocPage = {
@@ -359,6 +373,7 @@ const Map<String, String> itDocPage = {
   'Smaller': 'Più piccola',
   'Larger': 'Più grande',
   'Add below': 'Aggiungi sotto',
+  'Add picture beside': 'Aggiungi immagine accanto',
 };
 
 const Map<String, String> nlDocPage = {
@@ -383,6 +398,7 @@ const Map<String, String> nlDocPage = {
   'Smaller': 'Kleiner',
   'Larger': 'Groter',
   'Add below': 'Hieronder toevoegen',
+  'Add picture beside': 'Afbeelding ernaast toevoegen',
 };
 
 const Map<String, String> plDocPage = {
@@ -407,6 +423,7 @@ const Map<String, String> plDocPage = {
   'Smaller': 'Mniejszy',
   'Larger': 'Większy',
   'Add below': 'Dodaj poniżej',
+  'Add picture beside': 'Dodaj obraz obok',
 };
 
 const Map<String, String> trDocPage = {
@@ -431,6 +448,7 @@ const Map<String, String> trDocPage = {
   'Smaller': 'Daha küçük',
   'Larger': 'Daha büyük',
   'Add below': 'Altına ekle',
+  'Add picture beside': 'Yanına resim ekle',
 };
 
 const Map<String, String> ruDocPage = {
@@ -455,4 +473,5 @@ const Map<String, String> ruDocPage = {
   'Smaller': 'Меньше',
   'Larger': 'Больше',
   'Add below': 'Добавить ниже',
+  'Add picture beside': 'Добавить рисунок рядом',
 };

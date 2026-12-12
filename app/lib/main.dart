@@ -6,6 +6,7 @@ import 'core/i18n/app_language.dart';
 import 'core/i18n/tr.dart';
 import 'app/di.dart';
 import 'app/incoming_files.dart';
+import 'app/first_tour.dart';
 import 'features/qr/domain/share_sessions.dart';
 import 'core/storage/temp_files.dart';
 import 'features/documents/data/datasources/document_local_data_source.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
     WidgetsBinding.instance.addObserver(_CacheTrimmer());
     runApp(const DoculoomApp());
     WidgetsBinding.instance.addPostFrameCallback((_) => IncomingFiles.start());
+    WidgetsBinding.instance.addPostFrameCallback((_) => showTourOnFirstLaunch());
   }, (error, stack) => debugPrint('Uncaught error: $error\n$stack'));
 }
 

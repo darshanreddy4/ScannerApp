@@ -135,6 +135,7 @@ void main() {
     expect(find.text('Taxi bill'), findsNothing, reason: 'it is inside a folder');
     expect(find.text('Trips'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('tag-filter-receipt')));
     await tester.tap(find.byKey(const ValueKey('tag-filter-receipt')));
     await tester.pumpAndSettle();
     expect(find.text('Lunch bill'), findsOneWidget);
@@ -143,11 +144,13 @@ void main() {
     expect(find.text('Trips'), findsNothing, reason: 'folders are hidden while filtering');
     expect(find.textContaining('2 results'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('tag-filter-id')));
     await tester.tap(find.byKey(const ValueKey('tag-filter-id')));
     await tester.pumpAndSettle();
     expect(find.text('Passport copy'), findsOneWidget);
     expect(find.text('Lunch bill'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('tag-filter-id')));
     await tester.tap(find.byKey(const ValueKey('tag-filter-id')));
     await tester.pumpAndSettle();
     expect(find.text('Lunch bill'), findsOneWidget);

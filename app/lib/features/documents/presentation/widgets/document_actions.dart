@@ -656,7 +656,11 @@ class _Header extends StatelessWidget {
                 future: size,
                 builder: (_, snap) {
                   final bytes = snap.data?.valueOrNull;
-                  final parts = [document.isFile ? tr(document.fileKind.label) : pagesLabel(document.pageCount), if (bytes != null) formatBytes(bytes), formatDate(document.updatedAt)];
+                  final parts = [
+                    document.isFile ? tr(document.fileKind.label) : pagesLabel(document.pageCount),
+                    if (bytes != null) formatBytes(bytes),
+                    formatDate(document.updatedAt),
+                  ];
                   return Text(parts.join('  |  '), style: const TextStyle(color: AppColors.inkMuted, fontSize: 13));
                 },
               ),

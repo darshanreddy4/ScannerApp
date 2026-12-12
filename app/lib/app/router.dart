@@ -6,6 +6,7 @@ import '../features/documents/presentation/text_file_page.dart';
 import '../features/documents/presentation/pages/document_detail_page.dart';
 import '../features/documents/presentation/pages/folder_page.dart';
 import '../features/documents/presentation/pages/home_page.dart';
+import '../features/onboarding/presentation/tour_page.dart';
 import '../features/ocr/presentation/ocr_page.dart';
 import '../features/office/convert/office_converter.dart';
 import '../features/office/presentation/office_convert_page.dart';
@@ -77,6 +78,7 @@ final GoRouter appRouter = GoRouter(
   // Android can hand an opened file's content:// or file:// address to the router; the file itself is imported separately.
   redirect: (context, state) => state.uri.scheme == 'content' || state.uri.scheme == 'file' ? '/' : null,
   routes: [
+    GoRoute(path: '/tour', builder: (_, _) => const TourPage()),
     GoRoute(
       path: '/',
       builder: (_, _) => const HomePage(),

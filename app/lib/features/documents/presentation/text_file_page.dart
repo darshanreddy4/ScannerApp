@@ -43,7 +43,10 @@ class TextFilePage extends StatelessWidget {
     body: FutureBuilder<String>(
       future: File(path).readAsString(),
       builder: (context, snap) {
-        if (snap.hasError) return const Center(child: Text('The file could not be opened.', style: TextStyle(color: AppColors.inkMuted)));
+        if (snap.hasError)
+          return const Center(
+            child: Text('The file could not be opened.', style: TextStyle(color: AppColors.inkMuted)),
+          );
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         return SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.md),

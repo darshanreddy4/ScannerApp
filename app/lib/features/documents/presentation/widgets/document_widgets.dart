@@ -144,23 +144,8 @@ class DocThumb extends StatelessWidget {
     if (document.isFile) {
       final color = libraryKindColor(document.fileKind);
       return ColoredBox(
-        color: color.withAlpha(28),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(libraryKindIcon(document.fileKind), color: color),
-                  const SizedBox(height: 4),
-                  Text(document.fileExtension.toUpperCase(), style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800)),
-                ],
-              ),
-            ),
-          ),
-        ),
+        color: color.withAlpha(24),
+        child: Center(child: Icon(libraryKindIcon(document.fileKind), size: 28, color: color)),
       );
     }
     return cover == null
@@ -214,8 +199,9 @@ class DocumentListTile extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.radius),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: order >= 0 ? AppColors.primary : AppColors.border, width: order >= 0 ? 2 : 1),
       ),
       child: InkWell(
@@ -231,8 +217,17 @@ class DocumentListTile extends StatelessWidget {
                 child: Container(
                   width: 56,
                   height: 72,
-                  color: AppColors.background,
-                  child: DocThumb(document: document),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      DocThumb(document: document),
+                      Positioned(left: 0, right: 0, bottom: 0, child: DocTypeRibbon(document: document)),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -265,7 +260,7 @@ class DocumentListTile extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 4,
                       children: [
-                        _PagesChip(count: document.pageCount, kind: document.isFile ? document.fileKind : null),
+                        _TypeChip(document: document),
                         if (document.expiresAt != null) ExpiryChip(expires: document.expiresAt!),
                       ],
                     ),
@@ -309,29 +304,81 @@ class _Flags extends StatelessWidget {
   );
 }
 
-class _PagesChip extends StatelessWidget {
-  const _PagesChip({required this.count, this.kind});
-  final int count;
+/// What kind of thing a library entry is, in one colour: PDF red, Word blue, Excel green, PowerPoint orange, a scan teal.
+const scanTypeColor = Color(0xFF0D9488);
 
-  /// Set for a file kept in the library, which shows its kind instead of a page count.
-  final LibraryFileKind? kind;
+Color docTypeColor(ScannedDocument d) => d.isFile ? libraryKindColor(d.fileKind) : scanTypeColor;
+
+/// The short code shown on the type ribbon: the file extension (PDF, DOCX, XLSX, PPTX...), or SCAN for pages scanned in the app.
+String docTypeCode(ScannedDocument d) {
+  if (!d.isFile) return 'SCAN';
+  final ext = d.fileExtension.toUpperCase();
+  return ext.isEmpty ? 'FILE' : (ext.length > 4 ? ext.substring(0, 4) : ext);
+}
+
+/// A thin coloured strip across the bottom of a thumbnail that names the type of the document.
+class DocTypeRibbon extends StatelessWidget {
+  const DocTypeRibbon({super.key, required this.document});
+  final ScannedDocument document;
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(10)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(kind == null ? AppIcons.document : libraryKindIcon(kind!), size: 12, color: AppColors.primary),
-        const SizedBox(width: 4),
-        Text(
-          kind == null ? pagesLabel(count) : tr(kind!.label),
-          style: const TextStyle(color: AppColors.primaryDark, fontSize: 11, fontWeight: FontWeight.w600),
-        ),
-      ],
+    height: 16,
+    alignment: Alignment.center,
+    color: docTypeColor(document),
+    child: Text(
+      docTypeCode(document),
+      key: const ValueKey('doc-type-code'),
+      style: const TextStyle(color: Colors.white, fontSize: 9.5, height: 1, fontWeight: FontWeight.w800, letterSpacing: 0.6),
     ),
   );
+}
+
+/// The solid label in the corner of a large thumbnail.
+class _TypeBadge extends StatelessWidget {
+  const _TypeBadge({required this.document});
+  final ScannedDocument document;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(color: docTypeColor(document), borderRadius: BorderRadius.circular(6)),
+    child: Text(
+      docTypeCode(document),
+      style: const TextStyle(color: Colors.white, fontSize: 10.5, height: 1.1, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+    ),
+  );
+}
+
+/// The type in words, tinted with the colour of the type: "PDF", "Word", "Excel", or "Scan · 2 pages".
+class _TypeChip extends StatelessWidget {
+  const _TypeChip({required this.document});
+  final ScannedDocument document;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = docTypeColor(document);
+    final label = document.isFile ? tr(document.fileKind.label) : '${tr('Scan')} · ${pagesLabel(document.pageCount)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(8)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(document.isFile ? libraryKindIcon(document.fileKind) : AppIcons.document, size: 12, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Color.lerp(color, Colors.black, 0.3), fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class DocumentGridCard extends StatelessWidget {
@@ -345,8 +392,9 @@ class DocumentGridCard extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.radius),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: order >= 0 ? AppColors.primary : AppColors.border, width: order >= 0 ? 2 : 1),
       ),
       child: InkWell(
@@ -363,7 +411,7 @@ class DocumentGridCard extends StatelessWidget {
                     color: AppColors.background,
                     child: DocThumb(document: document, cacheWidth: 420),
                   ),
-                  Positioned(top: 8, left: 8, child: _PagesChip(count: document.pageCount, kind: document.isFile ? document.fileKind : null)),
+                  Positioned(top: 8, left: 8, child: _TypeBadge(document: document)),
                   if (selecting) Positioned(top: 8, right: 8, child: SelectionBadge(order: order)),
                 ],
               ),
@@ -389,7 +437,12 @@ class DocumentGridCard extends StatelessWidget {
                             _Flags(document: document),
                           ],
                         ),
-                        Text(formatDate(document.updatedAt), style: const TextStyle(color: AppColors.inkMuted, fontSize: 12)),
+                        Text(
+                          document.isFile ? formatDate(document.updatedAt) : '${formatDate(document.updatedAt)}  ·  ${pagesLabel(document.pageCount)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: AppColors.inkMuted, fontSize: 12),
+                        ),
                         if (document.expiresAt != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
@@ -452,7 +505,7 @@ class DocumentsCollection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (gridView) return _grid(220, AppSpacing.md, aspect: 0.76, card: (d) => DocumentGridCard(document: d));
     // Two columns once there is room, so rows do not stretch across a tablet.
-    if (MediaQuery.sizeOf(context).width >= Breakpoints.medium) return _grid(520, AppSpacing.md, mainExtent: 96, card: (d) => DocumentListTile(document: d));
+    if (MediaQuery.sizeOf(context).width >= Breakpoints.medium) return _grid(520, AppSpacing.md, mainExtent: 106, card: (d) => DocumentListTile(document: d));
     return _withBanner(
       2,
       (docs) => SliverList.separated(
@@ -550,7 +603,9 @@ class DocumentsAppBar extends StatelessWidget implements PreferredSizeWidget {
       title: Text('${selection.length} selected'),
       actions: [
         IconButton(
-          tooltip: hasFile ? 'Only scanned documents can be merged' : (selection.length < 2 ? 'Select at least 2 documents to merge' : 'Merge into one document'),
+          tooltip: hasFile
+              ? 'Only scanned documents can be merged'
+              : (selection.length < 2 ? 'Select at least 2 documents to merge' : 'Merge into one document'),
           icon: const Icon(AppIcons.merge),
           onPressed: selection.length < 2 || hasFile ? null : () => _merge(context),
         ),

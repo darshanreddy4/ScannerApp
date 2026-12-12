@@ -228,6 +228,14 @@ class DocxEditCubit extends Cubit<DocxEditState> {
     return created;
   }
 
+  /// Adds a picture to the right of picture [ordinal] of paragraph [index]; returns the number of the new picture, or null when it could
+  /// not be placed there.
+  int? addPictureBeside(int index, int ordinal, Uint8List bytes, {required String extension, required int pixelWidth, required int pixelHeight}) {
+    int? added;
+    _run(() => added = _doc!.insertPictureBeside(index, ordinal, bytes, extension: extension, pixelWidth: pixelWidth, pixelHeight: pixelHeight));
+    return added;
+  }
+
   ({String header, String footer, bool pageNumbers}) get headerFooter => _doc!.headerFooter();
 
   /// What the header and footer show on each page, for drawing them.

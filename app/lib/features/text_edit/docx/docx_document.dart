@@ -1636,9 +1636,15 @@ class DocxDocument {
     if (ordinal < 0 || ordinal >= blips.length) return;
     final box = _drawingBox(blips[ordinal]);
     if (box == null) return;
-    final (w, h) = _pictureSize(blips[ordinal]);
-    final newW = widthPt.clamp(12.0, 1500.0), newH = newW * h / w;
     _checkpoint();
+    _setPictureWidth(blips[ordinal], widthPt);
+  }
+
+  void _setPictureWidth(XmlElement blip, double widthPt) {
+    final box = _drawingBox(blip);
+    if (box == null) return;
+    final (w, h) = _pictureSize(blip);
+    final newW = widthPt.clamp(12.0, 1500.0), newH = newW * h / w;
     final cx = (newW * 12700).round().toString(), cy = (newH * 12700).round().toString();
     for (final e in box.descendantElements) {
       final isExtent = e.name.local == 'extent' && identical(e.parent, box);
@@ -1722,41 +1728,80 @@ class DocxDocument {
   /// Adds a picture, centred in a paragraph of its own, after paragraph [index]. Only PNG and JPEG are accepted. A picture wider than
   /// [maxWidthPt] is made to fit. Returns the index of the new paragraph.
   int insertPictureAfter(int index, Uint8List bytes, {required String extension, required int pixelWidth, required int pixelHeight, double maxWidthPt = 400}) {
+    final ext = _pictureExtension(extension, pixelWidth, pixelHeight);
+    final anchor = _paras[index];
+    _checkpoint();
+    final widthPt = math.min(pixelWidth * 0.75, maxWidthPt);
+    final run = _pictureRunXml(bytes, ext, widthPt, widthPt * pixelHeight / pixelWidth);
+    final para = _parseWithNamespaces('<w:p><w:pPr><w:jc w:val="center"/></w:pPr>$run</w:p>');
+    anchor.parent!.children.insert(anchor.parent!.children.indexOf(anchor) + 1, para);
+    _refresh();
+    return _paras.indexWhere((p) => identical(p, para));
+  }
+
+  String _pictureExtension(String extension, int pixelWidth, int pixelHeight) {
     final ext = extension.toLowerCase().replaceFirst('.', '') == 'jpeg' ? 'jpg' : extension.toLowerCase().replaceFirst('.', '');
     if (!_imageTypes.containsKey(ext)) throw ArgumentError('Only PNG and JPEG pictures can be added.');
     if (pixelWidth <= 0 || pixelHeight <= 0) throw ArgumentError('The picture has no size.');
-    final anchor = _paras[index];
+    return ext;
+  }
+
+  /// Adds a picture to the right of the [ordinal]th picture of paragraph [index], on the same line and as high as that picture. When the
+  /// pictures of the paragraph no longer fit the width of the text they are all made smaller by the same share. Returns the number of
+  /// the new picture in the paragraph, or null when there was no picture to put it beside.
+  int? insertPictureBeside(int index, int ordinal, Uint8List bytes, {required String extension, required int pixelWidth, required int pixelHeight}) {
+    if (index < 0 || index >= _paras.length) return null;
+    final p = _paras[index];
+    final blips = _blipsOf(p);
+    if (ordinal < 0 || ordinal >= blips.length) return null;
+    final run = _pictureUnit(blips[ordinal])?.parent;
+    if (run is! XmlElement || run.parent == null) return null;
+    final ext = _pictureExtension(extension, pixelWidth, pixelHeight);
     _checkpoint();
+    final (_, h) = _pictureSize(blips[ordinal]);
+    final fresh = _parseWithNamespaces(_pictureRunXml(bytes, ext, h * pixelWidth / pixelHeight, h));
+    run.parent!.children.insert(run.parent!.children.indexOf(run) + 1, fresh);
+    final props = _paraProps(p);
+    final room = math.max(60.0, pageLayout.textWidthPt - props.left - props.right) * 0.98;
+    final all = _blipsOf(p);
+    final total = all.fold<double>(0, (sum, b) => sum + _pictureSize(b).$1);
+    if (total > room) {
+      final share = room / total;
+      for (final b in all) {
+        _setPictureWidth(b, _pictureSize(b).$1 * share);
+      }
+    }
+    _refresh();
+    return ordinal + 1;
+  }
+
+  /// Stores a picture as a new part of the document and returns the run that shows it.
+  String _pictureRunXml(Uint8List bytes, String ext, double widthPt, double heightPt) {
     String part;
     do {
       _addedCount++;
       part = 'word/media/dlpic$_addedCount.$ext';
     } while (_newFiles.containsKey(part) || _archive.findFile(part) != null);
     final id = 'rIdDlPic$_addedCount';
-    final widthPt = math.min(pixelWidth * 0.75, maxWidthPt);
-    final heightPt = widthPt * pixelHeight / pixelWidth;
     final cx = (widthPt * 12700).round(), cy = (heightPt * 12700).round();
     var docPrId = 0;
     for (final e in _doc.descendantElements.where((e) => e.name.local == 'docPr')) {
       docPrId = math.max(docPrId, int.tryParse(e.getAttribute('id') ?? '') ?? 0);
     }
     docPrId++;
-    final para = _parseWithNamespaces(
-      '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
-      '<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="$docPrId" name="Picture $docPrId"/>'
-      '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
-      '<a:graphic><a:graphicData uri="$_picNs"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="${part.split('/').last}"/><pic:cNvPicPr/></pic:nvPicPr>'
-      '<pic:blipFill><a:blip r:embed="$id"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
-      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
-      '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>',
-    );
+    final run =
+        '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+        '<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="$docPrId" name="Picture $docPrId"/>'
+        '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+        '<a:graphic><a:graphicData uri="$_picNs"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="${part.split('/').last}"/><pic:cNvPicPr/></pic:nvPicPr>'
+        '<pic:blipFill><a:blip r:embed="$id"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+        '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+        '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
     _newFiles[part] = bytes;
     _newRels.add((id: id, type: '$_rNs/image', target: 'media/${part.split('/').last}'));
     _newExtensions.add(ext);
     _relTargets()[id] = part;
-    anchor.parent!.children.insert(anchor.parent!.children.indexOf(anchor) + 1, para);
-    _refresh();
-    return _paras.indexWhere((p) => identical(p, para));
+    return run;
   }
 
   // ------------------------------------------------------------------ header and footer

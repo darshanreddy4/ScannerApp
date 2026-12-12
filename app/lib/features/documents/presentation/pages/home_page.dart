@@ -33,6 +33,7 @@ class ScanFab extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: AppColors.primary,
     elevation: 3,
+    shadowColor: Colors.black38,
     borderRadius: BorderRadius.circular(28),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -81,9 +82,7 @@ class _HomePageState extends State<HomePage> {
           if (!didPop) context.read<DocumentsCubit>().clearSelection();
         },
         child: Scaffold(
-          appBar: _tab == 0
-              ? const DocumentsAppBar(title: 'Documents', home: true)
-              : HomeTopBar(title: _tab == 1 ? 'Tools' : 'Settings'),
+          appBar: _tab == 0 ? const DocumentsAppBar(title: 'Documents', home: true) : HomeTopBar(title: _tab == 1 ? 'Tools' : 'Settings'),
           body: wide
               ? Row(
                   children: [
@@ -208,8 +207,22 @@ class _DocumentsViewState extends State<_DocumentsView> {
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         hintText: tr('Search documents'),
-                        prefixIcon: const Icon(AppIcons.search, size: 20),
+                        prefixIcon: const Icon(AppIcons.search, size: 20, color: AppColors.inkMuted),
                         isDense: true,
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                        ),
                         suffixIcon: _query.isEmpty
                             ? null
                             : IconButton(
@@ -226,45 +239,40 @@ class _DocumentsViewState extends State<_DocumentsView> {
                     ),
                   ),
                 ),
+                if (!filtering && !_favoritesOnly) const SliverToBoxAdapter(child: _QuickActions()),
+                // All, Favourites and the tags share one row that scrolls sideways, so the filters take a single line.
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    child: Row(
-                      children: [
-                        ChoiceChip(label: const Text('All'), selected: !_favoritesOnly, onSelected: (_) => setState(() => _favoritesOnly = false)),
-                        const SizedBox(width: AppSpacing.sm),
-                        ChoiceChip(
-                          avatar: const Icon(AppIcons.star, size: 16),
-                          label: const Text('Favourites'),
-                          selected: _favoritesOnly,
-                          onSelected: (_) => setState(() => _favoritesOnly = true),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (tags.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 44,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
+                  child: SizedBox(
+                    height: 44,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
+                      child: Row(
                         children: [
+                          _FilterPill(label: 'All', selected: !_favoritesOnly, onSelected: () => setState(() => _favoritesOnly = false)),
+                          const SizedBox(width: AppSpacing.sm),
+                          _FilterPill(
+                            icon: AppIcons.star,
+                            label: 'Favourites',
+                            selected: _favoritesOnly,
+                            onSelected: () => setState(() => _favoritesOnly = true),
+                          ),
                           for (final t in tags)
                             Padding(
-                              padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                              child: FilterChip(
+                              padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
+                              child: _FilterPill(
                                 key: ValueKey('tag-filter-${t.toLowerCase()}'),
-                                label: Text(t),
+                                label: t,
+                                translate: false,
                                 selected: tag?.toLowerCase() == t.toLowerCase(),
-                                onSelected: (on) => setState(() => _tag = on ? t : null),
+                                onSelected: () => setState(() => _tag = tag?.toLowerCase() == t.toLowerCase() ? null : t),
                               ),
                             ),
                         ],
                       ),
                     ),
                   ),
+                ),
                 if (!filtering) ...[
                   SliverToBoxAdapter(
                     child: _SectionHeader(
@@ -297,7 +305,7 @@ class _DocumentsViewState extends State<_DocumentsView> {
                       sliver: SliverGrid(
                         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 190,
-                          mainAxisExtent: 124,
+                          mainAxisExtent: 112,
                           crossAxisSpacing: AppSpacing.sm + 4,
                           mainAxisSpacing: AppSpacing.sm + 4,
                         ),
@@ -368,21 +376,15 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.md, AppSpacing.xs, AppSpacing.sm, 0),
+    padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.md, AppSpacing.sm, AppSpacing.sm, 0),
     child: SizedBox(
-      height: 44,
+      height: 48,
       child: Row(
         children: [
-          Container(
-            width: 4,
-            height: 16,
-            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.ink, letterSpacing: 0.2),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
             ),
           ),
           ?trailing,
@@ -390,6 +392,101 @@ class _SectionHeader extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A filter that is either on or off, in one calm style: white with a thin border, soft blue when chosen.
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({super.key, required this.label, required this.selected, required this.onSelected, this.icon, this.translate = true});
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+  final IconData? icon;
+
+  /// Tags are the person's own words and are shown as typed.
+  final bool translate;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.primaryDark : AppColors.ink;
+    return ChoiceChip(
+      avatar: icon == null ? null : Icon(icon, size: 16, color: selected ? AppColors.primary : AppColors.inkMuted),
+      label: translate
+          ? Text(label)
+          : Text(
+              label,
+              style: TextStyle(fontWeight: FontWeight.w600, color: color),
+            ),
+      selected: selected,
+      backgroundColor: Colors.white,
+      selectedColor: AppColors.primarySoft,
+      side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
+      labelStyle: TextStyle(fontWeight: FontWeight.w600, color: color),
+      onSelected: (_) => onSelected(),
+    );
+  }
+}
+
+/// The four things people do most, in one tidy card.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = <(IconData, String, void Function())>[
+      (AppIcons.camera, 'Scan', () => startScan(context)),
+      (AppIcons.gallery, 'Import images', () => startImport(context)),
+      (AppIcons.signature, 'Signature', () => context.push('/signature')),
+      (AppIcons.combine, 'Combine files', () => startCombineFiles(context)),
+    ];
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.sm),
+      child: DecoratedBox(
+        key: const ValueKey('quick-actions'),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2, horizontal: AppSpacing.xs),
+          child: Row(
+            children: [
+              for (final (icon, label, open) in actions)
+                Expanded(
+                  child: InkWell(
+                    key: ValueKey('quick-$label'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: open,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+                            child: Icon(icon, size: 22, color: AppColors.primary),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            label,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, height: 1.15, fontWeight: FontWeight.w600, color: AppColors.ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 enum _FolderAction { rename, favorite, lock, delete }
@@ -436,10 +533,14 @@ class _FolderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = folderAccent(folder.color);
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.border),
+      ),
       child: InkWell(
         onTap: () async {
           if (folder.locked && !await confirmOwner(context, 'Unlock "${folder.name}"', allowIfUnavailable: true)) return;
@@ -449,28 +550,37 @@ class _FolderCard extends StatelessWidget {
         },
         child: Stack(
           children: [
-            Positioned(top: 0, left: 0, right: 0, height: 4, child: ColoredBox(color: accent)),
             Positioned.fill(
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.sm, AppSpacing.md - 2, AppSpacing.sm, AppSpacing.sm),
+                padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.md - 2, AppSpacing.md - 2, AppSpacing.sm, AppSpacing.sm),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    FolderBadge.of(folder, size: 48),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      folder.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    FolderBadge.of(folder, size: 40),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            folder.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                          ),
+                        ),
+                        if (folder.favorite)
+                          const Padding(
+                            padding: EdgeInsetsDirectional.only(start: 4),
+                            child: Icon(AppIcons.star, size: 13, color: AppColors.warning),
+                          ),
+                      ],
                     ),
                     Text('$count item${count == 1 ? '' : 's'}', style: const TextStyle(color: AppColors.inkMuted, fontSize: 12)),
                   ],
                 ),
               ),
             ),
-            if (folder.favorite) const Positioned(top: 10, left: 8, child: Icon(AppIcons.star, size: 14, color: AppColors.warning)),
             Positioned(
               top: 2,
               right: 0,

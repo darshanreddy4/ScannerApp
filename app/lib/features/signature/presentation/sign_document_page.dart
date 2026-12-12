@@ -161,11 +161,40 @@ class _SignViewState extends State<_SignView> {
                               ],
                             ),
                           const Text(
-                            'Drag the signature where it should go.',
+                            'Each page keeps its own place: choose a page, then drag the signature or tap a place below.',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
+                          if (state.pageCount > 1)
+                            SwitchListTile(
+                              key: const ValueKey('sign-this-page'),
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              title: const Text('Sign this page'),
+                              value: state.pagesToSign.contains(state.page),
+                              onChanged: state.busy ? null : (_) => cubit.toggleCurrentPage(),
+                            ),
+                          const SizedBox(height: AppSpacing.xs),
+                          const Text('Where on the page', style: TextStyle(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: AppSpacing.xs),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              for (final c in SignCorner.values)
+                                ActionChip(key: ValueKey('place-${c.name}'), label: Text(c.label), onPressed: state.busy ? null : () => cubit.placeAt(c)),
+                            ],
+                          ),
+                          if (state.pageCount > 1)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton(
+                                key: const ValueKey('same-place'),
+                                onPressed: state.busy ? null : cubit.samePlaceOnEveryPage,
+                                child: const Text('Same place on every page'),
+                              ),
+                            ),
+                          const SizedBox(height: AppSpacing.xs),
                           Row(
                             children: [
                               const Icon(AppIcons.fullFrame, size: 16, color: AppColors.inkMuted),
@@ -215,6 +244,29 @@ class _SignViewState extends State<_SignView> {
                               ),
                             ),
                           ],
+                          const SizedBox(height: AppSpacing.sm),
+                          const Text('Signature colour', style: TextStyle(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: AppSpacing.xs),
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              ChoiceChip(
+                                key: const ValueKey('ink-original'),
+                                label: const Text('Original'),
+                                selected: state.ink == null,
+                                onSelected: (_) => cubit.setInk(null),
+                              ),
+                              for (final c in InkColor.values)
+                                ChoiceChip(
+                                  key: ValueKey('ink-${c.name}'),
+                                  avatar: CircleAvatar(backgroundColor: Color(c.argb), radius: 7),
+                                  label: Text(c.label),
+                                  selected: state.ink == c,
+                                  onSelected: (_) => cubit.setInk(c),
+                                ),
+                            ],
+                          ),
                           if (state.pageCount > 1) ...[
                             const SizedBox(height: AppSpacing.md),
                             const Text('Put it on', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -224,7 +276,8 @@ class _SignViewState extends State<_SignView> {
                               runSpacing: AppSpacing.xs,
                               children: [
                                 for (final t in SignPages.values)
-                                  ChoiceChip(label: Text(t.label), selected: state.target == t, onSelected: (_) => cubit.setTarget(t)),
+                                  if (t != SignPages.chosen || state.target == t)
+                                    ChoiceChip(label: Text(t.label), selected: state.target == t, onSelected: (_) => cubit.setTarget(t)),
                               ],
                             ),
                           ],
@@ -312,7 +365,13 @@ class _PagePreview extends StatelessWidget {
                     onPanUpdate: (d) => cubit.move(d.delta.dx / w, d.delta.dy / h),
                     child: DecoratedBox(
                       decoration: BoxDecoration(border: Border.all(color: AppColors.primary.withValues(alpha: 0.7), width: 1.2)),
-                      child: Image.file(File(sig.path), fit: BoxFit.fill),
+                      child: Opacity(
+                        opacity: state.pagesToSign.contains(state.page) ? 1 : 0.4,
+                        child: _Ink(
+                          ink: state.ink,
+                          child: Image.file(File(sig.path), fit: BoxFit.fill),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -323,6 +382,16 @@ class _PagePreview extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shows a signature picture in [ink], or as it is when there is none.
+class _Ink extends StatelessWidget {
+  const _Ink({required this.ink, required this.child});
+  final InkColor? ink;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ink == null ? child : ColorFiltered(colorFilter: ColorFilter.mode(Color(ink!.argb), BlendMode.srcIn), child: child);
 }
 
 class _Result extends StatelessWidget {

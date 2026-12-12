@@ -328,6 +328,14 @@ class SettingsView extends StatelessWidget {
               ),
               const Divider(),
               ListTile(
+                key: const ValueKey('take-tour'),
+                leading: const _IconBadge(icon: AppIcons.info),
+                title: const Text('Take a quick tour'),
+                trailing: const Icon(AppIcons.next),
+                onTap: () => context.push('/tour'),
+              ),
+              const Divider(),
+              ListTile(
                 leading: const _IconBadge(icon: AppIcons.docx),
                 title: const Text('Terms and conditions'),
                 trailing: const Icon(AppIcons.next),
@@ -389,7 +397,10 @@ class _PlanCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(premium ? 'Premium plan' : 'Free plan', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white)),
+                      Text(
+                        premium ? 'Premium plan' : 'Free plan',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Colors.white),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         premium ? 'Ads are turned off' : 'Supported by ads. Upgrade to remove them.',
@@ -540,9 +551,18 @@ class _SelectTile<T> extends StatelessWidget {
                   filled: true,
                   fillColor: AppColors.surface,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.border)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.primary, width: 1.5)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                  ),
                 ),
                 menuStyle: MenuStyle(
                   backgroundColor: const WidgetStatePropertyAll(AppColors.surface),
@@ -550,7 +570,10 @@ class _SelectTile<T> extends StatelessWidget {
                   elevation: const WidgetStatePropertyAll(6),
                   padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
                   shape: WidgetStatePropertyAll(
-                    RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: AppColors.border)),
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(color: AppColors.border),
+                    ),
                   ),
                 ),
                 onSelected: (v) {
