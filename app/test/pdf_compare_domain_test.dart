@@ -188,6 +188,32 @@ void main() {
       expect(c.identical, isFalse);
     });
 
+    test('a page read as a picture: misread letters and another reading order are not changes', () {
+      final text = page('Contact Top Skills ISTQB Foundation Level Darshan Kumar Senior QA Engineer Built a Jenkins CI pipeline');
+      final read = page('Contact Darshan Kumar enior QA Engineer Top Skills ISTOB Foundation Level Built a Jenkins Cl pipeline');
+      final ocr = PageWords(words: read.words, fromOcr: true);
+      expect(compareText([text], [ocr]).identical, isTrue);
+      expect(compareText([ocr], [text]).identical, isTrue);
+    });
+
+    test('a real change on a page read as a picture is still found', () {
+      final text = page('Contact Top Skills ISTQB Foundation Level');
+      final read = PageWords(words: page('Contact Top Skills ISTQB Advanced Level').words, fromOcr: true);
+      final c = compareText([text], [read]);
+      expect(c.changes.length, 1);
+      expect(c.changes.single.plain, contains('Foundation'));
+    });
+
+    test('words a picture read has twice are not shown as taken out', () {
+      final text = page('Experience Job title Company What you did');
+      final twice = PageWords(words: [...page('Experience Job title').words, ...page('Experience Job title Company What you did').words], fromOcr: true);
+      expect(compareText([twice], [text]).identical, isTrue);
+    });
+
+    test('the same differences between two text files are still changes', () {
+      expect(compareText([page('Top Skills Darshan')], [page('Darshan Top Skills')]).identical, isFalse);
+    });
+
     test('nothing to compare on either side', () {
       expect(compareText(const [], const []).identical, isTrue);
       final onlyB = compareText(const [], [page('new words here')]);
@@ -211,6 +237,11 @@ void main() {
       final d = diffPageImages(pageImage(ink: lines), pageImage(ink: lines));
       expect(d.same, isTrue);
       expect(d.similarity, 1.0);
+    });
+
+    test('text drawn a pixel or two off is not a change', () {
+      final shifted = [for (final (x, y, w, h) in lines) (x + 3, y + 2, w, h)];
+      expect(diffPageImages(pageImage(ink: lines), pageImage(ink: shifted)).same, isTrue);
     });
 
     test('a new line of text is found where it is', () {

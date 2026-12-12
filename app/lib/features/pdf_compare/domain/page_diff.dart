@@ -33,6 +33,12 @@ PageVisualDiff diffPageImages(Uint8List a, Uint8List b, {int width = 360, int bl
   final sa = img.copyResize(ia, width: width, height: height, interpolation: img.Interpolation.average);
   final sb = img.copyResize(ib, width: width, height: height, interpolation: img.Interpolation.average);
 
+  final la = _luma(sa), lb = _luma(sb);
+  // Text drawn a pixel or two off (another program saved the file) must not count: a pixel differs only when nothing close by in the
+  // other page looks like it.
+  final (minA, maxA) = _spread(la, width, height);
+  final (minB, maxB) = _spread(lb, width, height);
+
   final cols = (width / block).ceil(), rows = (height / block).ceil();
   final changed = List<bool>.filled(cols * rows, false);
   var count = 0;
@@ -42,10 +48,9 @@ PageVisualDiff diffPageImages(Uint8List a, Uint8List b, {int width = 360, int bl
       final x1 = math.min(width, (cx + 1) * block), y1 = math.min(height, (cy + 1) * block);
       for (var y = cy * block; y < y1; y++) {
         for (var x = cx * block; x < x1; x++) {
-          final pa = sa.getPixel(x, y), pb = sb.getPixel(x, y);
-          final la = 0.299 * pa.r + 0.587 * pa.g + 0.114 * pa.b;
-          final lb = 0.299 * pb.r + 0.587 * pb.g + 0.114 * pb.b;
-          if ((la - lb).abs() > 60) strong++;
+          final i = y * width + x;
+          const margin = 60;
+          if (la[i] < minB[i] - margin || la[i] > maxB[i] + margin || lb[i] < minA[i] - margin || lb[i] > maxA[i] + margin) strong++;
         }
       }
       if (strong >= math.max(3, (block * block * 0.04).round())) {
@@ -97,4 +102,47 @@ PageVisualDiff diffPageImages(Uint8List a, Uint8List b, {int width = 360, int bl
     regions.removeRange(maxRegions, regions.length);
   }
   return PageVisualDiff(regions: regions, similarity: 1 - count / (cols * rows), sizeChanged: sizeChanged);
+}
+
+Float32List _luma(img.Image image) {
+  final out = Float32List(image.width * image.height);
+  var i = 0;
+  for (final p in image) {
+    out[i++] = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b;
+  }
+  return out;
+}
+
+/// The darkest and the lightest value within [reach] pixels of each pixel.
+(Float32List, Float32List) _spread(Float32List v, int w, int h, {int reach = 2}) {
+  final lo = Float32List.fromList(v), hi = Float32List.fromList(v);
+  final tl = Float32List(v.length), th = Float32List(v.length);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      var mn = double.infinity, mx = -double.infinity;
+      for (var d = -reach; d <= reach; d++) {
+        final nx = x + d;
+        if (nx < 0 || nx >= w) continue;
+        final p = v[y * w + nx];
+        if (p < mn) mn = p;
+        if (p > mx) mx = p;
+      }
+      tl[y * w + x] = mn;
+      th[y * w + x] = mx;
+    }
+  }
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      var mn = double.infinity, mx = -double.infinity;
+      for (var d = -reach; d <= reach; d++) {
+        final ny = y + d;
+        if (ny < 0 || ny >= h) continue;
+        if (tl[ny * w + x] < mn) mn = tl[ny * w + x];
+        if (th[ny * w + x] > mx) mx = th[ny * w + x];
+      }
+      lo[y * w + x] = mn;
+      hi[y * w + x] = mx;
+    }
+  }
+  return (lo, hi);
 }

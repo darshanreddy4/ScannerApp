@@ -152,6 +152,10 @@ TextComparison compareText(List<PageWords> original, List<PageWords> revised, {i
     );
   }
 
+  if (original.any((p) => p.fromOcr) || revised.any((p) => p.fromOcr)) {
+    ops = _forgiveReadingMistakes(ops, [for (final w in aWords) w.word.text], [for (final w in bWords) w.word.text]);
+  }
+
   // Runs of changed ops, joined when only a word or two of unchanged text lies between them.
   final blocks = <(int, int)>[];
   var i = 0;
@@ -242,6 +246,94 @@ TextComparison compareText(List<PageWords> original, List<PageWords> revised, {i
     addedWords: addedTotal,
     pagePairs: _alignPages(ops, [for (final w in aWords) w.page], [for (final w in bWords) w.page], original.length, revised.length),
   );
+}
+
+final _noise = RegExp(r'[\p{P}\p{S}\s]', unicode: true);
+
+/// A word without case, punctuation and the letters a text reader mixes up (I, l, 1, | and O, 0).
+String _looks(String w) {
+  final s = w.toLowerCase().replaceAll(_noise, '');
+  return s.replaceAll('ı', 'i').replaceAll('l', 'i').replaceAll('1', 'i').replaceAll('0', 'o');
+}
+
+int _editDistance(String a, String b) {
+  var prev = List<int>.generate(b.length + 1, (j) => j);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = List<int>.filled(b.length + 1, 0)..[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      var v = prev[j - 1] + cost;
+      if (prev[j] + 1 < v) v = prev[j] + 1;
+      if (cur[j - 1] + 1 < v) v = cur[j - 1] + 1;
+      cur[j] = v;
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/// A page read from a picture has misread letters and may list the columns in another order than the text of the other file. Removed
+/// and added words that look alike (wherever they stand) are taken as the same word, and stray marks are ignored.
+List<DiffOp> _forgiveReadingMistakes(List<DiffOp> ops, List<String> a, List<String> b) {
+  final dels = <int>[], inss = <int>[];
+  for (var k = 0; k < ops.length; k++) {
+    if (ops[k].kind == DiffKind.delete) dels.add(k);
+    if (ops[k].kind == DiffKind.insert) inss.add(k);
+  }
+  if (dels.isEmpty && inss.isEmpty) return ops;
+  final delKey = [for (final k in dels) _looks(a[ops[k].aIndex])];
+  final insKey = [for (final k in inss) _looks(b[ops[k].bIndex])];
+  final byKey = <String, List<int>>{};
+  for (var n = 0; n < inss.length; n++) {
+    if (insKey[n].isNotEmpty) byKey.putIfAbsent(insKey[n], () => []).add(n);
+  }
+  final insUsed = List<bool>.filled(inss.length, false);
+  final delPair = List<int>.filled(dels.length, -1);
+  for (var n = 0; n < dels.length; n++) {
+    final list = byKey[delKey[n]];
+    if (delKey[n].isEmpty || list == null) continue;
+    while (list.isNotEmpty && insUsed[list.last]) {
+      list.removeLast();
+    }
+    if (list.isEmpty) continue;
+    final m = list.removeLast();
+    insUsed[m] = true;
+    delPair[n] = m;
+  }
+  if (dels.length * inss.length <= 4000000) {
+    for (var n = 0; n < dels.length; n++) {
+      if (delPair[n] >= 0 || delKey[n].length < 4) continue;
+      for (var m = 0; m < inss.length; m++) {
+        if (insUsed[m] || insKey[m].length < 4) continue;
+        final longest = delKey[n].length > insKey[m].length ? delKey[n].length : insKey[m].length;
+        if ((delKey[n].length - insKey[m].length).abs() > 2) continue;
+        if (_editDistance(delKey[n], insKey[m]) <= (longest >= 8 ? 2 : 1)) {
+          insUsed[m] = true;
+          delPair[n] = m;
+          break;
+        }
+      }
+    }
+  }
+  // A word the other file also has somewhere is no change: a picture read may repeat or skip a line it saw twice.
+  final inA = {for (final w in a) _looks(w)}, inB = {for (final w in b) _looks(w)};
+  final replaced = <int, DiffOp>{};
+  final dropped = <int>{};
+  for (var n = 0; n < dels.length; n++) {
+    if (delPair[n] >= 0) {
+      replaced[dels[n]] = DiffOp(DiffKind.equal, aIndex: ops[dels[n]].aIndex, bIndex: ops[inss[delPair[n]]].bIndex);
+      dropped.add(inss[delPair[n]]);
+    } else if (delKey[n].isEmpty || inB.contains(delKey[n])) {
+      dropped.add(dels[n]);
+    }
+  }
+  for (var n = 0; n < inss.length; n++) {
+    if (!insUsed[n] && (insKey[n].isEmpty || inA.contains(insKey[n]))) dropped.add(inss[n]);
+  }
+  return [
+    for (var k = 0; k < ops.length; k++)
+      if (!dropped.contains(k)) replaced[k] ?? ops[k],
+  ];
 }
 
 List<PagePair> _byIndex(int nA, int nB) => [for (var i = 0; i < (nA > nB ? nA : nB); i++) (i < nA ? i : null, i < nB ? i : null)];
