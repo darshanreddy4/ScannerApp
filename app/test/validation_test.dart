@@ -45,7 +45,10 @@ void main() {
 
     test('number rules check the limits, in either order, and whole numbers refuse fractions', () {
       final whole = numbers('A1', ValidationKind.whole, '1', '10');
-      expect([whole.allows('1'), whole.allows('10'), whole.allows('5'), whole.allows('0'), whole.allows('11'), whole.allows('2.5'), whole.allows('abc')], [true, true, true, false, false, false, false]);
+      expect(
+        [whole.allows('1'), whole.allows('10'), whole.allows('5'), whole.allows('0'), whole.allows('11'), whole.allows('2.5'), whole.allows('abc')],
+        [true, true, true, false, false, false, false],
+      );
       final dec = numbers('A1', ValidationKind.decimal, '10', '0');
       expect([dec.allows('2.5'), dec.allows('-1'), dec.allows('1,000')], [true, false, false]);
     });
@@ -140,9 +143,9 @@ void main() {
         (x) => x.replaceFirst(
           '</worksheet>',
           '<dataValidations count="2">'
-          '<dataValidation type="list" sqref="D1:D5"><formula1>\$A\$1:\$A\$3</formula1></dataValidation>'
-          '<dataValidation type="date" operator="greaterThan" sqref="E1"><formula1>45000</formula1></dataValidation>'
-          '</dataValidations></worksheet>',
+              '<dataValidation type="list" sqref="D1:D5"><formula1>\$A\$1:\$A\$3</formula1></dataValidation>'
+              '<dataValidation type="date" operator="greaterThan" sqref="E1"><formula1>45000</formula1></dataValidation>'
+              '</dataValidations></worksheet>',
         ),
       );
       final wb = readXlsx(changed);
@@ -179,7 +182,9 @@ void main() {
       ValidationRule? result;
       await tester.pumpWidget(
         MaterialApp(
-          home: Builder(builder: (context) => TextButton(onPressed: () async => result = await askValidation(context), child: const Text('open'))),
+          home: Builder(
+            builder: (context) => TextButton(onPressed: () async => result = await askValidation(context), child: const Text('open')),
+          ),
         ),
       );
       await tester.tap(find.text('open'));

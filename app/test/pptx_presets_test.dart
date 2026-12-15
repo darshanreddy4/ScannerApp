@@ -152,7 +152,11 @@ void main() {
             builder: (context, _) => Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () => startNewPresentation(context, tempDir: () async => dir, store: store ?? DocTemplateStore.decks(dir: () async => Directory(p.join(dir.path, 'mine')))),
+                  onPressed: () => startNewPresentation(
+                    context,
+                    tempDir: () async => dir,
+                    store: store ?? DocTemplateStore.decks(dir: () async => Directory(p.join(dir.path, 'mine'))),
+                  ),
                   child: const Text('start'),
                 ),
               ),

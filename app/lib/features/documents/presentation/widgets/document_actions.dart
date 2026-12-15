@@ -10,6 +10,8 @@ import '../../../../app/app_config.dart';
 import '../../../../app/di.dart';
 import '../../data/library_files.dart';
 import '../library_actions.dart';
+import '../../../scanner/presentation/add_content.dart' show startImportFromPath;
+import '../../../importer/domain/importer.dart' show ImportKind;
 import '../../../../core/error/result.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
@@ -45,6 +47,8 @@ import '../../../../core/widgets/text.dart';
 import '../../../../core/i18n/tr.dart';
 
 enum DocAction {
+  editFile,
+  editPdfPages,
   shareFile,
   sharePdf,
   shareImages,
@@ -190,6 +194,14 @@ Future<void> _run(
   VoidCallback? onDeleted,
 ) async {
   switch (action) {
+    case DocAction.editFile:
+      await editLibraryFile(context, doc);
+      await refresh();
+
+    case DocAction.editPdfPages:
+      final path = doc.filePath;
+      if (path != null) await startImportFromPath(context, ImportKind.pdf, path);
+
     case DocAction.shareFile:
       await shareLibraryFile(context, doc);
 
@@ -493,6 +505,11 @@ class _ActionsSheetState extends State<_ActionsSheet> {
       children: [
         _Header(document: doc, size: _size, onRename: () => _pick(DocAction.rename)),
         const Divider(height: 24),
+        if (doc.fileKind == LibraryFileKind.pdf) ...[
+          _Row(icon: AppIcons.edit, label: 'Edit text in a PDF', onTap: () => _pick(DocAction.editFile)),
+          _Row(icon: AppIcons.editDocument, label: 'Edit pages', onTap: () => _pick(DocAction.editPdfPages)),
+        ] else if (libraryFileEditable(doc))
+          _Row(icon: AppIcons.edit, label: 'Edit', onTap: () => _pick(DocAction.editFile)),
         _Row(icon: AppIcons.share, label: 'Share', onTap: () => _pick(DocAction.shareFile)),
         _Row(icon: AppIcons.storage, label: 'Save to Files or Drive', onTap: () => _pick(DocAction.saveFiles)),
         _Row(icon: AppIcons.qr, label: 'Share with QR code', onTap: () => _pick(DocAction.shareQr)),

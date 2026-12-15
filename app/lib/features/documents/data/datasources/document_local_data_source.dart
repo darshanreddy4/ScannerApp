@@ -355,11 +355,12 @@ class DocumentLocalDataSource {
     final root = await _rootDir();
     final old = (await db.query('documents', columns: ['file_path'], where: 'id = ?', whereArgs: [id])).firstOrNull?['file_path'] as String?;
     final rel = await _storeFile(id, sourcePath);
-    await db.update('documents', {
-      'file_path': rel,
-      'updated_at': DateTime.now().millisecondsSinceEpoch,
-      if (title != null) 'title': title,
-    }, where: 'id = ?', whereArgs: [id]);
+    await db.update(
+      'documents',
+      {'file_path': rel, 'updated_at': DateTime.now().millisecondsSinceEpoch, if (title != null) 'title': title},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     if (old != null && old != rel) {
       try {
         await Directory(p.dirname(p.join(root.path, old))).delete(recursive: true);

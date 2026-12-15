@@ -434,7 +434,7 @@ void main() {
 
   group('the tools screen', () {
     Future<GoRouter> open(WidgetTester tester, {required MemoryWallet wallet, ScriptedAds? ads, PlanStatus plan = PlanStatus.free}) async {
-      tester.view.physicalSize = const Size(400 * 3, 3000 * 3);
+      tester.view.physicalSize = const Size(400 * 3, 4000 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final router = GoRouter(

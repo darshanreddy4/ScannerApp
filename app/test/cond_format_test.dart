@@ -59,7 +59,10 @@ void main() {
         s.condRules
           ..clear()
           ..add(CondRule(range: range('A1:A3'), kind: k, a: a, b: b, look: _red));
-        return [for (final r in ['A1', 'A2', 'A3']) styled(s, r).fill == _red.fill].where((x) => x).length == 1;
+        return [
+              for (final r in ['A1', 'A2', 'A3']) styled(s, r).fill == _red.fill,
+            ].where((x) => x).length ==
+            1;
       }
 
       expect(hit(CondKind.less, '6'), isTrue);
@@ -69,17 +72,33 @@ void main() {
       s.condRules
         ..clear()
         ..add(CondRule(range: range('A1:A3'), kind: CondKind.notEqual, a: '10', look: _red));
-      expect([for (final r in ['A1', 'A2', 'A3']) styled(s, r).fill == _red.fill], [true, false, true]);
+      expect(
+        [
+          for (final r in ['A1', 'A2', 'A3']) styled(s, r).fill == _red.fill,
+        ],
+        [true, false, true],
+      );
     });
 
     test('text contains ignores case; duplicates are found inside the range only', () {
       final s = sheetOf({'A1': 'Paid in full', 'A2': 'Due', 'A3': 'PAID', 'B1': 'due', 'B2': 'due', 'B3': 'Due'});
       s.condRules.add(CondRule(range: range('A1:A3'), kind: CondKind.textContains, a: 'paid', look: _green));
-      expect([for (final r in ['A1', 'A2', 'A3']) styled(s, r).bold], [true, false, true]);
+      expect(
+        [
+          for (final r in ['A1', 'A2', 'A3']) styled(s, r).bold,
+        ],
+        [true, false, true],
+      );
       s.condRules
         ..clear()
         ..add(CondRule(range: range('B1:B3'), kind: CondKind.duplicates, look: _red));
-      expect([for (final r in ['B1', 'B2', 'B3']) styled(s, r).fill == _red.fill], [true, true, true], reason: 'due, due and Due are the same');
+      expect(
+        [
+          for (final r in ['B1', 'B2', 'B3']) styled(s, r).fill == _red.fill,
+        ],
+        [true, true, true],
+        reason: 'due, due and Due are the same',
+      );
       expect(styled(s, 'A2').fill, isNull, reason: 'A2 is outside the range');
     });
 
@@ -148,11 +167,13 @@ void main() {
     test('rules the app does not know stay in the file when others are changed', () {
       final base = writeXlsx(workbookWith({'A1': 1, 'A2': 2}));
       final archive = ZipDecoder().decodeBytes(base);
-      final xml = utf8.decode(archive.findFile('xl/worksheets/sheet1.xml')!.readBytes()!).replaceFirst(
-        '</worksheet>',
-        '<conditionalFormatting sqref="A1:A2"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule></conditionalFormatting>'
-        '<conditionalFormatting sqref="A1"><cfRule type="expression" dxfId="0" priority="2"><formula>MOD(ROW(),2)=0</formula></cfRule></conditionalFormatting></worksheet>',
-      );
+      final xml = utf8
+          .decode(archive.findFile('xl/worksheets/sheet1.xml')!.readBytes()!)
+          .replaceFirst(
+            '</worksheet>',
+            '<conditionalFormatting sqref="A1:A2"><cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule></conditionalFormatting>'
+                '<conditionalFormatting sqref="A1"><cfRule type="expression" dxfId="0" priority="2"><formula>MOD(ROW(),2)=0</formula></cfRule></conditionalFormatting></worksheet>',
+          );
       final out = Archive();
       for (final f in archive.files) {
         out.addFile(f.name == 'xl/worksheets/sheet1.xml' ? ArchiveFile.bytes(f.name, utf8.encode(xml)) : ArchiveFile.bytes(f.name, f.readBytes()!));
@@ -177,11 +198,13 @@ void main() {
     test('rules from Excel that use cell references or other operators are left alone', () {
       final base = writeXlsx(workbookWith({'A1': 1}));
       final archive = ZipDecoder().decodeBytes(base);
-      final xml = utf8.decode(archive.findFile('xl/worksheets/sheet1.xml')!.readBytes()!).replaceFirst(
-        '</worksheet>',
-        '<conditionalFormatting sqref="A1"><cfRule type="cellIs" dxfId="0" priority="1" operator="greaterThan"><formula>\$B\$1</formula></cfRule></conditionalFormatting>'
-        '<conditionalFormatting sqref="A1"><cfRule type="containsText" dxfId="0" priority="2" operator="beginsWith" text="a"><formula>LEFT(A1,1)="a"</formula></cfRule></conditionalFormatting></worksheet>',
-      );
+      final xml = utf8
+          .decode(archive.findFile('xl/worksheets/sheet1.xml')!.readBytes()!)
+          .replaceFirst(
+            '</worksheet>',
+            '<conditionalFormatting sqref="A1"><cfRule type="cellIs" dxfId="0" priority="1" operator="greaterThan"><formula>\$B\$1</formula></cfRule></conditionalFormatting>'
+                '<conditionalFormatting sqref="A1"><cfRule type="containsText" dxfId="0" priority="2" operator="beginsWith" text="a"><formula>LEFT(A1,1)="a"</formula></cfRule></conditionalFormatting></worksheet>',
+          );
       final out = Archive();
       for (final f in archive.files) {
         out.addFile(f.name == 'xl/worksheets/sheet1.xml' ? ArchiveFile.bytes(f.name, utf8.encode(xml)) : ArchiveFile.bytes(f.name, f.readBytes()!));

@@ -383,6 +383,7 @@ MergeRange? currentRegion(Sheet sheet, int row, int col) {
     final v = sheet.cells[CellRef.key(r, c)]?.value;
     return v != null && v is! EmptyValue;
   }
+
   if (!filled(row, col)) return null;
   final seen = <int>{CellRef.key(row, col)};
   final queue = Queue<(int, int)>()..add((row, col));
@@ -484,7 +485,6 @@ SheetChart chartFromSelection(Sheet sheet, MergeRange selection, ChartKind kind,
 /// The colours of series and slices, in the order spreadsheet programs use them.
 const chartPalette = <int>[0xFF4472C4, 0xFFED7D31, 0xFFA5A5A5, 0xFFFFC000, 0xFF5B9BD5, 0xFF70AD47, 0xFF264478, 0xFF9E480E, 0xFF636363, 0xFF997300];
 
-
 /// Points of the trend line of a series, as (x, y) with x counted from 1 for charts that number their points.
 /// [ys] holds a null for a point with no number. A trend needs at least two numbers; otherwise the list is empty.
 List<({double x, double y})> trendPoints(TrendKind kind, List<double> xs, List<double?> ys) {
@@ -532,9 +532,7 @@ List<({double x, double y})> trendPoints(TrendKind kind, List<double> xs, List<d
     case TrendKind.movingAverage:
       const period = 3;
       if (px.length < period) return const [];
-      return [
-        for (var i = period - 1; i < px.length; i++) (x: px[i], y: py.sublist(i - period + 1, i + 1).reduce((m, v) => m + v) / period),
-      ];
+      return [for (var i = period - 1; i < px.length; i++) (x: px[i], y: py.sublist(i - period + 1, i + 1).reduce((m, v) => m + v) / period)];
   }
 }
 
@@ -590,7 +588,6 @@ List<double>? _fitQuadratic(List<double> x, List<double> y) {
   // Back from t = x - m to x.
   return [q0 - q1 * m + q2 * m * m, q1 - 2 * q2 * m, q2];
 }
-
 
 String _sig(double v) {
   if (v == 0) return '0';

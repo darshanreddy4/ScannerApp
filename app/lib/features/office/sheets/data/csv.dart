@@ -107,7 +107,30 @@ String sheetToCsv(Sheet sheet, StyleTable styles, {String delimiter = ',', bool 
 /// Builds a new workbook from CSV rows. Numbers, dates and true/false become real values; text with leading zeros stays text.
 Workbook workbookFromCsv(List<List<String>> rows, {String sheetName = 'Sheet1'}) {
   final wb = newWorkbook(sheetName: sheetName);
-  final sheet = wb.sheets.first;
+  _fillSheet(wb, wb.sheets.first, rows);
+  return wb;
+}
+
+/// One workbook with a sheet for each table, made the way [workbookFromCsv] makes its sheet; columns are as wide as their longest text.
+Workbook workbookFromTables(List<({String name, List<List<String>> rows})> tables) {
+  final wb = newWorkbook(sheetName: tables.first.name);
+  for (var i = 0; i < tables.length; i++) {
+    final sheet = i == 0 ? wb.sheets.first : Sheet(name: tables[i].name);
+    if (i > 0) wb.sheets.add(sheet);
+    _fillSheet(wb, sheet, tables[i].rows);
+    final widest = <int, int>{};
+    for (final row in tables[i].rows) {
+      for (var c = 0; c < row.length; c++) {
+        final longest = row[c].split('\n').fold<int>(0, (m, l) => l.length > m ? l.length : m);
+        if (longest > (widest[c] ?? 0)) widest[c] = longest;
+      }
+    }
+    widest.forEach((c, n) => sheet.colWidths[c] = (n + 2).clamp(8, 50).toDouble());
+  }
+  return wb;
+}
+
+void _fillSheet(Workbook wb, Sheet sheet, List<List<String>> rows) {
   for (var r = 0; r < rows.length && r < CellRef.maxRows; r++) {
     for (var c = 0; c < rows[r].length && c < CellRef.maxCols; c++) {
       final text = rows[r][c];
@@ -120,5 +143,4 @@ Workbook workbookFromCsv(List<List<String>> rows, {String sheetName = 'Sheet1'})
     }
   }
   sheet.dirty = true;
-  return wb;
 }

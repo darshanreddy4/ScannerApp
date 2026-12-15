@@ -11,6 +11,7 @@ import '../features/ocr/presentation/ocr_page.dart';
 import '../features/office/convert/office_converter.dart';
 import '../features/office/presentation/office_convert_page.dart';
 import '../features/office/presentation/office_hub_page.dart';
+import '../features/office/presentation/text_to_pdf_page.dart';
 import '../features/office/sheets/presentation/sheet_page.dart';
 import '../features/backup/presentation/backup_page.dart';
 import '../features/contacts/presentation/contact_page.dart';
@@ -183,6 +184,7 @@ final GoRouter appRouter = GoRouter(
           path: 'office-convert',
           builder: (_, state) => OfficeConvertPage(conversion: state.extra! as OfficeConversion),
         ),
+        GoRoute(path: 'text-to-pdf', builder: (_, _) => const TextToPdfPage()),
         GoRoute(
           path: 'slides',
           builder: (_, state) => SlidesPage(

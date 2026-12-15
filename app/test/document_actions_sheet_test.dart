@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:doculoom/features/documents/domain/library_target.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -109,7 +110,7 @@ class _Docs implements DocumentRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(invocation.memberName.toString());
 }
 
-ScannedDocument _doc({bool favorite = false, bool pinned = false, int pageCount = 0, DateTime? expires}) => ScannedDocument(
+ScannedDocument _doc({bool favorite = false, bool pinned = false, int pageCount = 0, DateTime? expires, String? filePath}) => ScannedDocument(
   id: 'd1',
   title: 'Rent agreement',
   createdAt: DateTime(2026, 3, 1),
@@ -118,6 +119,7 @@ ScannedDocument _doc({bool favorite = false, bool pinned = false, int pageCount 
   favorite: favorite,
   pinned: pinned,
   expiresAt: expires,
+  filePath: filePath,
 );
 
 void main() {
@@ -138,7 +140,7 @@ void main() {
     sl.registerSingleton(ReminderService(reminders));
   });
 
-  Future<void> open(WidgetTester tester, {double width = 360, int pages = 0, DateTime? expires}) async {
+  Future<void> open(WidgetTester tester, {double width = 360, int pages = 0, DateTime? expires, String? filePath}) async {
     tester.view.physicalSize = Size(width * 3, 780 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -153,7 +155,7 @@ void main() {
                 child: TextButton(
                   onPressed: () => showDocumentActions(
                     context,
-                    _doc(pageCount: pages, expires: expires),
+                    _doc(pageCount: pages, expires: expires, filePath: filePath),
                     refresh: () async {},
                   ),
                   child: const Text('open'),
@@ -177,6 +179,14 @@ void main() {
         GoRoute(
           path: '/contact',
           builder: (_, s) => Scaffold(body: Text('CONTACT ${s.extra}')),
+        ),
+        GoRoute(
+          path: '/pdf-edit',
+          builder: (_, s) => Scaffold(body: Text('PDF EDIT ${(s.extra! as LibraryTarget).path}')),
+        ),
+        GoRoute(
+          path: '/docx-edit',
+          builder: (_, s) => Scaffold(body: Text('WORD EDIT ${(s.extra! as LibraryTarget).path}')),
         ),
         GoRoute(
           path: '/print',
@@ -211,6 +221,29 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a PDF kept in the library can be edited: its text, or its pages', (tester) async {
+    await open(tester, filePath: '/lib/form.pdf');
+    expect(find.text('Edit text in a PDF'), findsOneWidget);
+    expect(find.text('Edit pages'), findsOneWidget);
+    await tester.tap(find.text('Edit text in a PDF'));
+    await tester.pumpAndSettle();
+    expect(find.text('PDF EDIT /lib/form.pdf'), findsOneWidget);
+  });
+
+  testWidgets('a Word file kept in the library has an Edit row that opens its editor', (tester) async {
+    await open(tester, filePath: '/lib/essay.docx');
+    expect(find.text('Edit text in a PDF'), findsNothing);
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('WORD EDIT /lib/essay.docx'), findsOneWidget);
+  });
+
+  testWidgets('a picture kept in the library has no Edit row', (tester) async {
+    await open(tester, filePath: '/lib/photo.png');
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Share'), findsOneWidget);
   });
 
   testWidgets('the sheet is not stretched across a tablet', (tester) async {

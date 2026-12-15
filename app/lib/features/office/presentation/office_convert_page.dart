@@ -132,7 +132,7 @@ class _OfficeConvertPageState extends State<OfficeConvertPage> {
                 Card(
                   margin: const EdgeInsets.only(bottom: AppSpacing.xs),
                   child: ListTile(
-                    leading: Icon(kind.isSlides ? AppIcons.slides : AppIcons.sheet, color: AppColors.primary),
+                    leading: Icon(_inputIcon(kind), color: AppColors.primary),
                     title: Text(p.basename(path), maxLines: 2, overflow: TextOverflow.ellipsis),
                     trailing: kind.multiple && !_running
                         ? IconButton(icon: const Icon(AppIcons.close, size: 18), onPressed: () => setState(() => _inputs.remove(path)))
@@ -219,6 +219,14 @@ class _OfficeConvertPageState extends State<OfficeConvertPage> {
                               icon: const Icon(AppIcons.edit, size: 18),
                               label: const Text('Open and edit'),
                             ),
+                          if (results.length == 1 && results.first.openAs == 'docx')
+                            OutlinedButton.icon(
+                              key: const ValueKey('convert_open'),
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                              onPressed: () => context.push('/docx-edit', extra: results.first.path),
+                              icon: const Icon(AppIcons.edit, size: 18),
+                              label: const Text('Open and edit'),
+                            ),
                           if (results.length == 1 && results.first.openAs == 'slides')
                             OutlinedButton.icon(
                               key: const ValueKey('convert_open'),
@@ -250,6 +258,12 @@ class _OfficeConvertPageState extends State<OfficeConvertPage> {
     }
   }
 }
+
+IconData _inputIcon(OfficeConversion kind) => switch (kind) {
+  OfficeConversion.docxToPdf => AppIcons.docx,
+  OfficeConversion.pdfToDocx || OfficeConversion.pdfToXlsx || OfficeConversion.pdfToPptx => AppIcons.pdf,
+  _ => kind.isSlides ? AppIcons.slides : AppIcons.sheet,
+};
 
 class _Note extends StatelessWidget {
   const _Note();

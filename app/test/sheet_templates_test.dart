@@ -35,7 +35,8 @@ void main() {
         for (final e in wb.sheets.first.cells.entries) {
           final v = e.value.value;
           expect(v is ErrorValue, isFalse, reason: '${t.id} ${CellRef.a1(CellRef.rowOf(e.key), CellRef.colOf(e.key))} shows ${v is ErrorValue ? v.code : ''}');
-          if (e.value.formula != null) expect(v is EmptyValue, isFalse, reason: '${t.id} ${CellRef.a1(CellRef.rowOf(e.key), CellRef.colOf(e.key))} was not calculated');
+          if (e.value.formula != null)
+            expect(v is EmptyValue, isFalse, reason: '${t.id} ${CellRef.a1(CellRef.rowOf(e.key), CellRef.colOf(e.key))} was not calculated');
         }
         final again = readXlsx(writeXlsx(wb));
         expect(again.sheets, hasLength(1), reason: t.id);
@@ -137,7 +138,11 @@ void main() {
             builder: (context, _) => Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () => startNewSpreadsheet(context, tempDir: () async => dir, store: store ?? DocTemplateStore.sheets(dir: () async => Directory(p.join(dir.path, 'mine')))),
+                  onPressed: () => startNewSpreadsheet(
+                    context,
+                    tempDir: () async => dir,
+                    store: store ?? DocTemplateStore.sheets(dir: () async => Directory(p.join(dir.path, 'mine'))),
+                  ),
                   child: const Text('start'),
                 ),
               ),
@@ -190,7 +195,12 @@ void main() {
     testWidgets('opens the starter with its cells shown and treats it as unsaved work', (tester) async {
       await tester.binding.setSurfaceSize(const Size(420, 860));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: SheetPage(args: SheetArgs(template: template('loan')))));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: SheetPage(args: SheetArgs(template: template('loan'))),
+        ),
+      );
       await tester.pump();
       expect(find.descendant(of: find.byKey(const ValueKey('cell_0_0')), matching: find.text('Loan calculator')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('sheet_back')));

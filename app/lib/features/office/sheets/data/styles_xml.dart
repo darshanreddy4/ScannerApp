@@ -320,7 +320,9 @@ class StylesXml {
           final pattern = _children(d, 'fill').expand((f) => _children(f, 'patternFill')).firstOrNull;
           final b = font == null ? null : _children(font, 'b').firstOrNull;
           return DxfStyle(
-            fill: pattern == null ? null : (parseColor(_children(pattern, 'bgColor').firstOrNull, theme) ?? parseColor(_children(pattern, 'fgColor').firstOrNull, theme)),
+            fill: pattern == null
+                ? null
+                : (parseColor(_children(pattern, 'bgColor').firstOrNull, theme) ?? parseColor(_children(pattern, 'fgColor').firstOrNull, theme)),
             fontColor: font == null ? null : parseColor(_children(font, 'color').firstOrNull, theme),
             bold: b != null && b.getAttribute('val') != '0' && b.getAttribute('val') != 'false',
           );
@@ -360,7 +362,9 @@ class StylesXml {
             ]),
           if (look.fill != null)
             XmlElement(XmlName('fill'), const [], [
-              XmlElement(XmlName('patternFill'), const [], [XmlElement(XmlName('bgColor'), [XmlAttribute(XmlName('rgb'), argb(look.fill!))])]),
+              XmlElement(XmlName('patternFill'), const [], [
+                XmlElement(XmlName('bgColor'), [XmlAttribute(XmlName('rgb'), argb(look.fill!))]),
+              ]),
             ]),
         ]),
       );

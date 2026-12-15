@@ -1080,7 +1080,10 @@ class FormulaEngine {
 
   static int _daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
 
-  Set<double> _holidays(Object? arg) => {for (final v in arg is _Area ? _areaValues(arg) : [arg]) if (v is double) v.floorToDouble()};
+  Set<double> _holidays(Object? arg) => {
+    for (final v in arg is _Area ? _areaValues(arg) : [arg])
+      if (v is double) v.floorToDouble(),
+  };
 
   bool _isWorkday(double serial, Set<double> holidays) {
     final wd = _dateOf(serial).weekday;
@@ -1092,9 +1095,7 @@ class FormulaEngine {
 
   List<Object?> _flat(Object? x) {
     if (x is! _Area) return [x];
-    return [
-      for (final row in _grid(x)) ...row,
-    ];
+    return [for (final row in _grid(x)) ...row];
   }
 
   double _percentile(List<double> sorted, double k) {
@@ -1271,7 +1272,8 @@ class FormulaEngine {
           'M' => months.toDouble(),
           'D' => days,
           'YM' => (months % 12).toDouble(),
-          'MD' => (e.day >= s.day ? e.day - s.day : e.day - s.day + _daysInMonth(e.month == 1 ? e.year - 1 : e.year, e.month == 1 ? 12 : e.month - 1)).toDouble(),
+          'MD' =>
+            (e.day >= s.day ? e.day - s.day : e.day - s.day + _daysInMonth(e.month == 1 ? e.year - 1 : e.year, e.month == 1 ? 12 : e.month - 1)).toDouble(),
           'YD' => () {
             var anniversary = DateTime(e.year, s.month, math.min(s.day, _daysInMonth(e.year, s.month)));
             if (anniversary.isAfter(e)) anniversary = DateTime(e.year - 1, s.month, math.min(s.day, _daysInMonth(e.year - 1, s.month)));
@@ -1399,7 +1401,19 @@ class FormulaEngine {
       case 'SUBTOTAL':
         _arity(c, 2);
         final code = n(0).truncate() % 100;
-        final target = const {1: 'AVERAGE', 2: 'COUNT', 3: 'COUNTA', 4: 'MAX', 5: 'MIN', 6: 'PRODUCT', 7: 'STDEV', 8: 'STDEVP', 9: 'SUM', 10: 'VAR', 11: 'VARP'}[code];
+        final target = const {
+          1: 'AVERAGE',
+          2: 'COUNT',
+          3: 'COUNTA',
+          4: 'MAX',
+          5: 'MIN',
+          6: 'PRODUCT',
+          7: 'STDEV',
+          8: 'STDEVP',
+          9: 'SUM',
+          10: 'VAR',
+          11: 'VARP',
+        }[code];
         if (target == null) throw const FormulaError('#VALUE!');
         return _fixed(target, a.sublist(1), c);
       // ---- maths

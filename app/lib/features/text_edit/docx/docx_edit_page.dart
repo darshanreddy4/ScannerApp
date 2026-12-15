@@ -25,6 +25,25 @@ import '../../../core/widgets/text.dart';
 import '../../../core/i18n/tr.dart';
 
 const _docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const _pdfMime = 'application/pdf';
+
+/// A small heading over a group of save choices.
+class _SaveGroup extends StatelessWidget {
+  const _SaveGroup(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.inkMuted, letterSpacing: 0.4),
+      ),
+    ),
+  );
+}
 
 /// Shows a Word file as pages of text and lets the words, their look and the paragraphs be changed. Everything else in the file stays as it is.
 class DocxEditPage extends StatelessWidget {
@@ -66,6 +85,7 @@ class _EditViewState extends State<_EditView> {
   var _finding = false;
   var _replacing = false;
   late String? _libraryId = widget.libraryId;
+  String? _pdfLibraryId;
 
   @override
   void dispose() {
@@ -119,50 +139,79 @@ class _EditViewState extends State<_EditView> {
     final name = cubit.fileName;
     final choice = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('Your changes are in this copy'),
               ),
-              subtitle: const Text('Your changes are in this copy'),
-            ),
-            ListTile(
-              key: const ValueKey('save-library'),
-              leading: const Icon(AppIcons.library),
-              title: const Text('Save in Doculoom'),
-              subtitle: const Text('Keep it with your documents to open or use again'),
-              onTap: () => Navigator.pop(context, 'library'),
-            ),
-            ListTile(
-              key: const ValueKey('save-share'),
-              leading: const Icon(AppIcons.share),
-              title: const Text('Share'),
-              onTap: () => Navigator.pop(context, 'share'),
-            ),
-            ListTile(
-              key: const ValueKey('save-files'),
-              leading: const Icon(AppIcons.storage),
-              title: const Text('Save to Files'),
-              onTap: () => Navigator.pop(context, 'save'),
-            ),
-            ListTile(
-              key: const ValueKey('save-template'),
-              leading: const Icon(AppIcons.tplBlank),
-              title: const Text('Save as my template'),
-              subtitle: const Text('Start new documents from this one'),
-              onTap: () => Navigator.pop(context, 'template'),
-            ),
-          ],
+              const _SaveGroup('As a Word file'),
+              ListTile(
+                key: const ValueKey('save-library'),
+                leading: const Icon(AppIcons.library),
+                title: const Text('Save in Doculoom'),
+                subtitle: const Text('Keep it with your documents to open or use again'),
+                onTap: () => Navigator.pop(context, 'library'),
+              ),
+              ListTile(
+                key: const ValueKey('save-share'),
+                leading: const Icon(AppIcons.share),
+                title: const Text('Share'),
+                onTap: () => Navigator.pop(context, 'share'),
+              ),
+              ListTile(
+                key: const ValueKey('save-files'),
+                leading: const Icon(AppIcons.storage),
+                title: const Text('Save to Files'),
+                onTap: () => Navigator.pop(context, 'save'),
+              ),
+              const _SaveGroup('As a PDF'),
+              ListTile(
+                key: const ValueKey('save-pdf-share'),
+                leading: const Icon(AppIcons.share),
+                title: const Text('Share as PDF'),
+                subtitle: const Text('Anyone can open it and the pages look the same'),
+                onTap: () => Navigator.pop(context, 'pdf-share'),
+              ),
+              ListTile(
+                key: const ValueKey('save-pdf-files'),
+                leading: const Icon(AppIcons.pdf),
+                title: const Text('Save PDF to Files'),
+                onTap: () => Navigator.pop(context, 'pdf-files'),
+              ),
+              ListTile(
+                key: const ValueKey('save-pdf-library'),
+                leading: const Icon(AppIcons.library),
+                title: const Text('Save PDF in Doculoom'),
+                onTap: () => Navigator.pop(context, 'pdf-library'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                key: const ValueKey('save-template'),
+                leading: const Icon(AppIcons.tplBlank),
+                title: const Text('Save as my template'),
+                subtitle: const Text('Start new documents from this one'),
+                onTap: () => Navigator.pop(context, 'template'),
+              ),
+            ],
+          ),
         ),
       ),
     );
     if (choice == null || !mounted) return;
+    if (choice.startsWith('pdf-')) {
+      await _savePdf(cubit, path, choice);
+      return;
+    }
     if (choice == 'template') {
       try {
         await const DocTemplateStore().save(path, cubit.name);
@@ -183,6 +232,31 @@ class _EditViewState extends State<_EditView> {
       if (failure != null && mounted) showFailure(context, failure);
     } else {
       final result = await sl<SaveService>().saveToFiles(sourcePath: path, fileName: name, mimeType: _docxMime);
+      if (!mounted) return;
+      final failure = result.failureOrNull;
+      if (failure != null) {
+        showFailure(context, failure);
+      } else if (result.valueOrNull == true) {
+        showMessage(context, 'Saved');
+      }
+    }
+  }
+
+  /// Makes a PDF of the document and shares it, saves it to Files or keeps it in the library. The Word file is kept in the library too, as
+  /// it is when it is shared, so nothing is lost when the editor is closed.
+  Future<void> _savePdf(DocxEditCubit cubit, String docxPath, String choice) async {
+    _libraryId = await saveToLibrary(context, path: docxPath, title: cubit.name, existingId: _libraryId, announce: false) ?? _libraryId;
+    if (!mounted) return;
+    final pdf = await cubit.exportPdf();
+    if (pdf == null || !mounted) return;
+    final name = cubit.pdfFileName;
+    if (choice == 'pdf-library') {
+      _pdfLibraryId = await saveToLibrary(context, path: pdf, title: cubit.name, existingId: _pdfLibraryId) ?? _pdfLibraryId;
+    } else if (choice == 'pdf-share') {
+      final failure = (await sl<ShareService>().shareFile(path: pdf, mimeType: _pdfMime, subject: name)).failureOrNull;
+      if (failure != null && mounted) showFailure(context, failure);
+    } else {
+      final result = await sl<SaveService>().saveToFiles(sourcePath: pdf, fileName: name, mimeType: _pdfMime);
       if (!mounted) return;
       final failure = result.failureOrNull;
       if (failure != null) {

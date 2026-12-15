@@ -19,12 +19,27 @@ import '../../rewards/presentation/unlock.dart';
 import '../../reader/presentation/reader_page.dart';
 import '../../scanner/domain/entities/scan_mode.dart';
 import '../../scanner/presentation/add_content.dart';
+import '../../office/convert/office_converter.dart' show OfficeConversion;
 import '../../text_edit/docx/new_document_sheet.dart';
 import '../../../core/widgets/text.dart';
 
 /// Hub for everything that works on files, beyond scanning.
-class ToolsView extends StatelessWidget {
+class ToolsView extends StatefulWidget {
   const ToolsView({super.key});
+
+  @override
+  State<ToolsView> createState() => _ToolsViewState();
+}
+
+class _ToolsViewState extends State<ToolsView> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _openReader(BuildContext context) async {
     try {
@@ -161,6 +176,56 @@ class ToolsView extends StatelessWidget {
     ],
   };
 
+  _Tool _ocrTool(BuildContext context) => _Tool(
+    icon: AppIcons.ocr,
+    color: 0xFF2563EB,
+    title: 'OCR and translate',
+    hint: 'Read text from pictures and PDFs, translate it and listen to it',
+    feature: CoinFeature.readText,
+    onTap: () => context.push('/ocr-tool'),
+  );
+
+  /// The tools whose name, short line or search words hold every word typed, in the person's language or in English.
+  List<_Tool> _found(List<_Tool> all) {
+    final words = _query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final seen = <String>{};
+    return [
+      for (final t in all)
+        if (seen.add(t.title) && _matches(t, words)) t,
+    ];
+  }
+
+  bool _matches(_Tool t, List<String> words) {
+    final text = '${t.title} ${t.hint} ${tr(t.title)} ${tr(t.hint)} ${_searchWords[t.title] ?? ''}'.toLowerCase();
+    return words.every(text.contains);
+  }
+
+  Widget _searchField() => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    child: TextField(
+      key: const ValueKey('tools-search'),
+      controller: _search,
+      textInputAction: TextInputAction.search,
+      onChanged: (v) => setState(() => _query = v.trim()),
+      decoration: InputDecoration(
+        hintText: tr('Search tools'),
+        prefixIcon: const Icon(AppIcons.search, size: 20),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                key: const ValueKey('tools-search-clear'),
+                tooltip: tr('Clear'),
+                icon: const Icon(AppIcons.close, size: 18),
+                onPressed: () => setState(() {
+                  _search.clear();
+                  _query = '';
+                }),
+              ),
+        isDense: true,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(listenable: Region.toolsChanged, builder: _build);
@@ -174,252 +239,340 @@ class ToolsView extends StatelessWidget {
       for (final e in byRegion.entries)
         if (e.key != mine && e.value.isNotEmpty) e,
     ];
+    final pdfTools = <_Tool>[
+      _Tool(
+        icon: AppIcons.reader,
+        color: 0xFF2563EB,
+        title: 'Read PDF or Word',
+        tier: CoinTier.free,
+        hint: 'Open, zoom and read',
+        onTap: () => _openReader(context),
+      ),
+      _Tool(
+        icon: AppIcons.edit,
+        color: 0xFFE5322D,
+        title: 'Edit a PDF',
+        hint: 'Draw, reorder, crop, filter',
+        onTap: () => startImportFile(context, ImportKind.pdf),
+      ),
+      _Tool(
+        icon: AppIcons.editDocument,
+        color: 0xFFD6336C,
+        title: 'Edit text in a PDF',
+        hint: 'Retype lines, add text',
+        onTap: () => _editText(context, extension: 'pdf', route: '/pdf-edit'),
+      ),
+      _Tool(
+        icon: AppIcons.markup,
+        color: 0xFF2B579A,
+        title: 'Edit a Word file',
+        hint: 'Mark up Word pages',
+        onTap: () => startImportFile(context, ImportKind.docx),
+      ),
+      _Tool(
+        icon: AppIcons.docx,
+        color: 0xFF1C7ED6,
+        title: 'Edit text in a Word file',
+        hint: 'Change words, keep the layout',
+        onTap: () => _editText(context, extension: 'docx', route: '/docx-edit'),
+      ),
+      _Tool(
+        icon: AppIcons.pdf,
+        color: 0xFFDC2626,
+        title: 'Word to PDF',
+        hint: 'Same pages, ready to send',
+        tier: CoinTier.light,
+        onTap: () => context.push('/office-convert', extra: OfficeConversion.docxToPdf),
+      ),
+      _Tool(
+        icon: AppIcons.docx,
+        color: 0xFF2B579A,
+        title: 'PDF to Word',
+        hint: 'Text you can edit',
+        tier: CoinTier.light,
+        onTap: () => context.push('/office-convert', extra: OfficeConversion.pdfToDocx),
+      ),
+      _Tool(
+        icon: AppIcons.text,
+        color: 0xFF475569,
+        title: 'Text to PDF',
+        hint: 'Type or paste notes into a PDF',
+        tier: CoinTier.light,
+        onTap: () => context.push('/text-to-pdf'),
+      ),
+      _Tool(
+        icon: AppIcons.newDocument,
+        color: 0xFF2B579A,
+        title: 'New Word document',
+        tier: CoinTier.light,
+        hint: 'Blank, assignment, report, resume, letter',
+        onTap: () => startNewDocument(context),
+      ),
+      _Tool(icon: AppIcons.combine, color: 0xFFF97316, title: 'Combine files', hint: 'Merge PDF and Word files', onTap: () => startCombineFiles(context)),
+      _Tool(icon: AppIcons.pdfCompress, color: 0xFF16A34A, title: 'Compress PDF', hint: 'Shrink below any size', onTap: () => context.push('/compress-pdf')),
+      _Tool(icon: AppIcons.lock, color: 0xFF4F46E5, title: 'Lock or unlock PDF', hint: 'Add or remove a password', onTap: () => context.push('/pdf-password')),
+      _Tool(
+        icon: AppIcons.pdfPages,
+        color: 0xFF9333EA,
+        title: 'Split and number PDF',
+        hint: 'Split, rotate, page numbers',
+        onTap: () => context.push('/pdf-pages'),
+      ),
+      _Tool(
+        icon: AppIcons.signature,
+        color: 0xFF0D9488,
+        title: 'Signature',
+        tier: CoinTier.light,
+        hint: 'Draw once, sign anywhere',
+        onTap: () => context.push('/signature'),
+      ),
+      _Tool(icon: AppIcons.formFill, color: 0xFF2563EB, title: 'Fill a PDF form', hint: 'Boxes, text, date, ticks', onTap: () => context.push('/pdf-form')),
+      _Tool(icon: AppIcons.markRedact, color: 0xFF111827, title: 'Hide text in a PDF', hint: 'Black out for good', onTap: () => context.push('/pdf-redact')),
+      _Tool(icon: AppIcons.crop, color: 0xFFDB2777, title: 'Crop PDF pages', hint: 'Cut margins', onTap: () => context.push('/pdf-crop')),
+      _Tool(icon: AppIcons.pdfImage, color: 0xFF0EA5E9, title: 'PDF to pictures', hint: 'Pages or inner images', onTap: () => context.push('/pdf-images')),
+      _Tool(icon: AppIcons.flatten, color: 0xFF64748B, title: 'Flatten PDF', hint: 'Make notes permanent', onTap: () => context.push('/pdf-flatten')),
+      _Tool(icon: AppIcons.fileDiff, color: 0xFF7C3AED, title: 'Compare two PDFs', hint: 'See what changed', onTap: () => context.push('/compare-pdf')),
+    ];
+    final officeTools = <_Tool>[
+      _Tool(
+        icon: AppIcons.sheet,
+        color: 0xFF107C41,
+        title: 'Spreadsheets (Excel and CSV)',
+        hint: 'Open, edit, convert',
+        onTap: () => context.push('/office-sheets'),
+      ),
+      _Tool(
+        icon: AppIcons.pdf,
+        color: 0xFFDC2626,
+        title: 'Excel to PDF',
+        hint: 'Every sheet as PDF pages',
+        tier: CoinTier.light,
+        onTap: () => context.push('/office-convert', extra: OfficeConversion.xlsxToPdf),
+      ),
+      _Tool(
+        icon: AppIcons.sheet,
+        color: 0xFF107C41,
+        title: 'PDF to Excel',
+        hint: 'Pull the tables out of a PDF',
+        tier: CoinTier.light,
+        onTap: () => context.push('/office-convert', extra: OfficeConversion.pdfToXlsx),
+      ),
+      _Tool(
+        icon: AppIcons.convert,
+        color: 0xFF0D9488,
+        title: 'Excel to CSV',
+        hint: 'Each sheet as a CSV file',
+        tier: CoinTier.light,
+        onTap: () => context.push('/office-convert', extra: OfficeConversion.xlsxToCsv),
+      ),
+      _Tool(
+        icon: AppIcons.sheet,
+        color: 0xFF16A34A,
+        title: 'CSV to Excel',
+        hint: 'Turn a CSV into a workbook',
+        tier: CoinTier.light,
+        onTap: () => context.push('/office-convert', extra: OfficeConversion.csvToXlsx),
+      ),
+      _Tool(
+        icon: AppIcons.merge,
+        color: 0xFFF97316,
+        title: 'Merge Excel files',
+        hint: 'Join workbooks into one',
+        tier: CoinTier.light,
+        onTap: () => context.push('/office-convert', extra: OfficeConversion.mergeXlsx),
+      ),
+      _Tool(icon: AppIcons.table, color: 0xFF16A34A, title: 'Table to Excel', hint: 'Photo of a table to a sheet', onTap: () => _tablePhoto(context)),
+      _Tool(icon: AppIcons.receipt, color: 0xFFD97706, title: 'Receipts to Excel', hint: 'Bills, totals and months', onTap: () => context.push('/expenses')),
+      _Tool(
+        icon: AppIcons.slides,
+        color: 0xFFD24726,
+        title: 'Presentations (PowerPoint)',
+        hint: 'Open, edit, convert',
+        onTap: () => context.push('/office-slides'),
+      ),
+    ];
+    final photoTools = <_Tool>[
+      _Tool(
+        icon: AppIcons.idPhoto,
+        color: 0xFF0284C7,
+        title: 'Passport and ID photos',
+        hint: 'Right size, clean background',
+        onTap: () => context.push('/passport-photo'),
+      ),
+      _Tool(
+        icon: AppIcons.idCopy,
+        color: 0xFFD97706,
+        title: 'ID card copy',
+        tier: CoinTier.light,
+        hint: 'Both sides on one page',
+        onTap: () => context.push('/id-card'),
+      ),
+      _Tool(icon: AppIcons.shield, color: 0xFF0F766E, title: 'Safe ID copy', hint: 'Cover numbers, mark what it is for', onTap: () => context.push('/safe-id')),
+      _Tool(
+        icon: AppIcons.photoCompress,
+        color: 0xFF059669,
+        title: 'Compress photos',
+        hint: 'Under 20, 50 or 100 kB',
+        onTap: () => context.push('/compress-photo'),
+      ),
+      _Tool(icon: AppIcons.watermark, color: 0xFF0891B2, title: 'Add watermark', hint: 'Name or logo on photos', onTap: () => context.push('/watermark')),
+      _Tool(
+        icon: AppIcons.shield,
+        color: 0xFFE11D48,
+        title: 'Remove photo data',
+        hint: 'Strip location and phone',
+        onTap: () => context.push('/privacy-clean'),
+      ),
+    ];
+    final moreTools = <_Tool>[
+      _Tool(
+        icon: AppIcons.scanQr,
+        color: 0xFF0F766E,
+        title: 'Scan QR or barcode',
+        tier: CoinTier.light,
+        hint: 'Open, save or join',
+        onTap: () => context.push('/qr-scan'),
+      ),
+      _Tool(
+        icon: AppIcons.qr,
+        color: 0xFF334155,
+        title: 'QR code generator',
+        tier: CoinTier.light,
+        hint: 'Links, text and Wi-Fi',
+        onTap: () => context.push('/qr'),
+      ),
+      _Tool(
+        icon: AppIcons.receipt,
+        color: 0xFFB45309,
+        title: 'Amount in words',
+        tier: CoinTier.light,
+        hint: 'For cheques and invoices',
+        onTap: () => context.push('/amount-words'),
+      ),
+      _Tool(
+        icon: AppIcons.cards,
+        color: 0xFF7C3AED,
+        title: 'Loyalty cards',
+        tier: CoinTier.light,
+        hint: 'Show card codes at the till',
+        onTap: () => context.push('/cards'),
+      ),
+      _Tool(
+        icon: AppIcons.checklist,
+        color: 0xFF0EA5E9,
+        title: 'Checklists',
+        tier: CoinTier.light,
+        hint: 'Papers for life events',
+        onTap: () => context.push('/checklists'),
+      ),
+      _Tool(
+        icon: AppIcons.packet,
+        color: 0xFF4F46E5,
+        title: 'Application packet',
+        hint: 'Papers in one PDF, within a size limit',
+        onTap: () => context.push('/packet'),
+      ),
+      _Tool(
+        icon: AppIcons.calendar,
+        color: 0xFF047857,
+        title: 'Hijri calendar',
+        tier: CoinTier.light,
+        hint: 'Convert dates, Ramadan and Eid reminders',
+        onTap: () => context.push('/hijri'),
+      ),
+    ];
+    final all = [_ocrTool(context), ...own, ...pdfTools, ...officeTools, ...photoTools, ...moreTools, for (final e in others) ...e.value];
+    final searching = _query.isNotEmpty;
+    final found = searching ? _found(all) : const <_Tool>[];
     return ListView(
       padding: contentPadding(context),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        const _FeaturedTool(),
-        if (own.isNotEmpty) ...[
-          _SectionLabel(trf('For {region}', {'region': tr(mine.label)})),
-          _ToolGrid(own),
-        ],
-        const _SectionLabel('PDF and documents'),
-        _ToolGrid([
-          _Tool(
-            icon: AppIcons.reader,
-            color: 0xFF2563EB,
-            title: 'Read PDF or Word',
-            tier: CoinTier.free,
-            hint: 'Open, zoom and read',
-            onTap: () => _openReader(context),
-          ),
-          _Tool(
-            icon: AppIcons.edit,
-            color: 0xFFE5322D,
-            title: 'Edit a PDF',
-            hint: 'Draw, reorder, crop, filter',
-            onTap: () => startImportFile(context, ImportKind.pdf),
-          ),
-          _Tool(
-            icon: AppIcons.editDocument,
-            color: 0xFFD6336C,
-            title: 'Edit text in a PDF',
-            hint: 'Retype lines, add text',
-            onTap: () => _editText(context, extension: 'pdf', route: '/pdf-edit'),
-          ),
-          _Tool(
-            icon: AppIcons.markup,
-            color: 0xFF2B579A,
-            title: 'Edit a Word file',
-            hint: 'Mark up Word pages',
-            onTap: () => startImportFile(context, ImportKind.docx),
-          ),
-          _Tool(
-            icon: AppIcons.docx,
-            color: 0xFF1C7ED6,
-            title: 'Edit text in a Word file',
-            hint: 'Change words, keep the layout',
-            onTap: () => _editText(context, extension: 'docx', route: '/docx-edit'),
-          ),
-          _Tool(
-            icon: AppIcons.newDocument,
-            color: 0xFF2B579A,
-            title: 'New Word document',
-            tier: CoinTier.light,
-            hint: 'Blank, assignment, report, resume, letter',
-            onTap: () => startNewDocument(context),
-          ),
-          _Tool(icon: AppIcons.combine, color: 0xFFF97316, title: 'Combine files', hint: 'Merge PDF and Word files', onTap: () => startCombineFiles(context)),
-          _Tool(
-            icon: AppIcons.pdfCompress,
-            color: 0xFF16A34A,
-            title: 'Compress PDF',
-            hint: 'Shrink below any size',
-            onTap: () => context.push('/compress-pdf'),
-          ),
-          _Tool(
-            icon: AppIcons.lock,
-            color: 0xFF4F46E5,
-            title: 'Lock or unlock PDF',
-            hint: 'Add or remove a password',
-            onTap: () => context.push('/pdf-password'),
-          ),
-          _Tool(
-            icon: AppIcons.pdfPages,
-            color: 0xFF9333EA,
-            title: 'Split and number PDF',
-            hint: 'Split, rotate, page numbers',
-            onTap: () => context.push('/pdf-pages'),
-          ),
-          _Tool(
-            icon: AppIcons.signature,
-            color: 0xFF0D9488,
-            title: 'Signature',
-            tier: CoinTier.light,
-            hint: 'Draw once, sign anywhere',
-            onTap: () => context.push('/signature'),
-          ),
-          _Tool(icon: AppIcons.formFill, color: 0xFF2563EB, title: 'Fill a PDF form', hint: 'Boxes, text, date, ticks', onTap: () => context.push('/pdf-form')),
-          _Tool(
-            icon: AppIcons.markRedact,
-            color: 0xFF111827,
-            title: 'Hide text in a PDF',
-            hint: 'Black out for good',
-            onTap: () => context.push('/pdf-redact'),
-          ),
-          _Tool(icon: AppIcons.crop, color: 0xFFDB2777, title: 'Crop PDF pages', hint: 'Cut margins', onTap: () => context.push('/pdf-crop')),
-          _Tool(icon: AppIcons.pdfImage, color: 0xFF0EA5E9, title: 'PDF to pictures', hint: 'Pages or inner images', onTap: () => context.push('/pdf-images')),
-          _Tool(icon: AppIcons.flatten, color: 0xFF64748B, title: 'Flatten PDF', hint: 'Make notes permanent', onTap: () => context.push('/pdf-flatten')),
-          _Tool(icon: AppIcons.fileDiff, color: 0xFF7C3AED, title: 'Compare two PDFs', hint: 'See what changed', onTap: () => context.push('/compare-pdf')),
-        ]),
-        const _SectionLabel('Office files'),
-        _ToolGrid([
-          _Tool(
-            icon: AppIcons.sheet,
-            color: 0xFF107C41,
-            title: 'Spreadsheets (Excel and CSV)',
-            hint: 'Open, edit, convert',
-            onTap: () => context.push('/office-sheets'),
-          ),
-          _Tool(icon: AppIcons.table, color: 0xFF16A34A, title: 'Table to Excel', hint: 'Photo of a table to a sheet', onTap: () => _tablePhoto(context)),
-          _Tool(
-            icon: AppIcons.receipt,
-            color: 0xFFD97706,
-            title: 'Receipts to Excel',
-            hint: 'Bills, totals and months',
-            onTap: () => context.push('/expenses'),
-          ),
-          _Tool(
-            icon: AppIcons.slides,
-            color: 0xFFD24726,
-            title: 'Presentations (PowerPoint)',
-            hint: 'Open, edit, convert',
-            onTap: () => context.push('/office-slides'),
-          ),
-        ]),
-        // Between two groups of tools, with space around it, never next to a tool that could be tapped by mistake.
-        const InlineAd(),
-        const _SectionLabel('Photo tools'),
-        _ToolGrid([
-          _Tool(
-            icon: AppIcons.idPhoto,
-            color: 0xFF0284C7,
-            title: 'Passport and ID photos',
-            hint: 'Right size, clean background',
-            onTap: () => context.push('/passport-photo'),
-          ),
-          _Tool(
-            icon: AppIcons.idCopy,
-            color: 0xFFD97706,
-            title: 'ID card copy',
-            tier: CoinTier.light,
-            hint: 'Both sides on one page',
-            onTap: () => context.push('/id-card'),
-          ),
-          _Tool(
-            icon: AppIcons.shield,
-            color: 0xFF0F766E,
-            title: 'Safe ID copy',
-            hint: 'Cover numbers, mark what it is for',
-            onTap: () => context.push('/safe-id'),
-          ),
-          _Tool(
-            icon: AppIcons.photoCompress,
-            color: 0xFF059669,
-            title: 'Compress photos',
-            hint: 'Under 20, 50 or 100 kB',
-            onTap: () => context.push('/compress-photo'),
-          ),
-          _Tool(icon: AppIcons.watermark, color: 0xFF0891B2, title: 'Add watermark', hint: 'Name or logo on photos', onTap: () => context.push('/watermark')),
-          _Tool(
-            icon: AppIcons.shield,
-            color: 0xFFE11D48,
-            title: 'Remove photo data',
-            hint: 'Strip location and phone',
-            onTap: () => context.push('/privacy-clean'),
-          ),
-        ]),
-        const _SectionLabel('More tools'),
-        _ToolGrid([
-          _Tool(
-            icon: AppIcons.scanQr,
-            color: 0xFF0F766E,
-            title: 'Scan QR or barcode',
-            tier: CoinTier.light,
-            hint: 'Open, save or join',
-            onTap: () => context.push('/qr-scan'),
-          ),
-          _Tool(
-            icon: AppIcons.qr,
-            color: 0xFF334155,
-            title: 'QR code generator',
-            tier: CoinTier.light,
-            hint: 'Links, text and Wi-Fi',
-            onTap: () => context.push('/qr'),
-          ),
-          _Tool(
-            icon: AppIcons.receipt,
-            color: 0xFFB45309,
-            title: 'Amount in words',
-            tier: CoinTier.light,
-            hint: 'For cheques and invoices',
-            onTap: () => context.push('/amount-words'),
-          ),
-          _Tool(
-            icon: AppIcons.cards,
-            color: 0xFF7C3AED,
-            title: 'Loyalty cards',
-            tier: CoinTier.light,
-            hint: 'Show card codes at the till',
-            onTap: () => context.push('/cards'),
-          ),
-          _Tool(
-            icon: AppIcons.checklist,
-            color: 0xFF0EA5E9,
-            title: 'Checklists',
-            tier: CoinTier.light,
-            hint: 'Papers for life events',
-            onTap: () => context.push('/checklists'),
-          ),
-          _Tool(
-            icon: AppIcons.packet,
-            color: 0xFF4F46E5,
-            title: 'Application packet',
-            hint: 'Papers in one PDF, within a size limit',
-            onTap: () => context.push('/packet'),
-          ),
-          _Tool(
-            icon: AppIcons.calendar,
-            color: 0xFF047857,
-            title: 'Hijri calendar',
-            tier: CoinTier.light,
-            hint: 'Convert dates, Ramadan and Eid reminders',
-            onTap: () => context.push('/hijri'),
-          ),
-        ]),
-        if (others.isNotEmpty) _OtherCountries(groups: others),
-        const SizedBox(height: AppSpacing.md),
-        const Card(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(AppIcons.shield, size: 20, color: AppColors.success),
-                SizedBox(width: AppSpacing.sm + 4),
-                Expanded(
-                  child: Text(
-                    'To send a saved document by QR code, open it and tap the QR button. The file goes straight to the other phone over Wi-Fi and is never uploaded.',
-                    style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
+        _searchField(),
+        if (searching) ...[
+          if (found.isEmpty)
+            const Padding(
+              key: ValueKey('tools-none'),
+              padding: EdgeInsets.all(AppSpacing.lg),
+              child: Text(
+                'No tool found for that. Try a word like PDF, Excel, photo or QR.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.inkMuted, height: 1.4),
+              ),
+            )
+          else ...[
+            const _SectionLabel('Results'),
+            _ToolGrid(found),
+          ],
+        ] else ...[
+          const _FeaturedTool(),
+          if (own.isNotEmpty) ...[
+            _SectionLabel(trf('For {region}', {'region': tr(mine.label)})),
+            _ToolGrid(own),
+          ],
+          const _SectionLabel('PDF and documents'),
+          _ToolGrid(pdfTools),
+          const _SectionLabel('Office files'),
+          _ToolGrid(officeTools),
+          // Between two groups of tools, with space around it, never next to a tool that could be tapped by mistake.
+          const InlineAd(),
+          const _SectionLabel('Photo tools'),
+          _ToolGrid(photoTools),
+          const _SectionLabel('More tools'),
+          _ToolGrid(moreTools),
+          if (others.isNotEmpty) _OtherCountries(groups: others),
+          const SizedBox(height: AppSpacing.md),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(AppIcons.shield, size: 20, color: AppColors.success),
+                  SizedBox(width: AppSpacing.sm + 4),
+                  Expanded(
+                    child: Text(
+                      'To send a saved document by QR code, open it and tap the QR button. The file goes straight to the other phone over Wi-Fi and is never uploaded.',
+                      style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.inkMuted),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
 }
+
+/// Words people may type for a tool besides its name (English only; the name and line are matched in the person's language too).
+const _searchWords = {
+  'OCR and translate': 'ocr scan text translate speak read aloud extract',
+  'Edit a PDF': 'annotate draw highlight rotate reorder',
+  'Combine files': 'merge join',
+  'Compress PDF': 'reduce size smaller shrink',
+  'Lock or unlock PDF': 'password protect encrypt',
+  'Split and number PDF': 'split page numbers rotate delete extract',
+  'Signature': 'sign esign initials',
+  'Fill a PDF form': 'form fill',
+  'Hide text in a PDF': 'redact black out blackout censor',
+  'PDF to pictures': 'jpg png image export convert',
+  'Spreadsheets (Excel and CSV)': 'xlsx csv sheet',
+  'Presentations (PowerPoint)': 'pptx ppt slides powerpoint',
+  'Word to PDF': 'docx doc convert',
+  'PDF to Word': 'docx doc convert editable',
+  'PDF to Excel': 'xlsx table convert',
+  'Text to PDF': 'txt note notes type paste convert',
+  'Excel to PDF': 'xlsx convert',
+  'Excel to CSV': 'xlsx convert',
+  'CSV to Excel': 'xlsx convert',
+  'Compress photos': 'resize kb size reduce',
+  'Passport and ID photos': 'visa passport size',
+  'Remove photo data': 'exif metadata location privacy',
+  'Scan QR or barcode': 'qr barcode scanner',
+  'QR code generator': 'qr create',
+};
 
 /// Tools made for other countries: folded away unless the person asked to see every country's tools.
 class _OtherCountries extends StatefulWidget {
@@ -532,7 +685,15 @@ class _FeaturedTool extends StatelessWidget {
 }
 
 class _Tool {
-  const _Tool({required this.icon, required this.color, required this.title, required this.hint, required this.onTap, this.tier = CoinTier.heavy});
+  const _Tool({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.hint,
+    required this.onTap,
+    this.tier = CoinTier.heavy,
+    this.feature,
+  });
   final IconData icon;
   final int color;
   final String title;
@@ -541,6 +702,9 @@ class _Tool {
 
   /// What the tool costs a Free user each use.
   final CoinTier tier;
+
+  /// Set when the tool is paid for as something other than a plain tool.
+  final CoinFeature? feature;
 }
 
 /// Tiles in rows of two (three on wide screens); each row is as tall as its tallest tile.
@@ -591,7 +755,7 @@ class _ToolTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () async {
-          if (await requestToolAccess(context, CoinFeature.tool(tool.title, tool.tier)) && context.mounted) tool.onTap();
+          if (await requestToolAccess(context, tool.feature ?? CoinFeature.tool(tool.title, tool.tier)) && context.mounted) tool.onTap();
         },
         child: Stack(
           children: [

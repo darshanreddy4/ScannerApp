@@ -37,7 +37,12 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(420, 860));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: const SheetPage(args: SheetArgs())));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: const SheetPage(args: SheetArgs()),
+        ),
+      );
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('cell_0_0')));
       await tester.pump();

@@ -142,9 +142,19 @@ const functionCatalog = <FunctionInfo>[
   FunctionInfo('MINUTE', 'Date and time', 'MINUTE(time)', 'The minute of a time.'),
   FunctionInfo('SECOND', 'Date and time', 'SECOND(time)', 'The second of a time.'),
   // Lookup
-  FunctionInfo('VLOOKUP', 'Lookup', 'VLOOKUP(value, table, column, [exact])', 'Finds a value in the first column and returns a cell from the same row. Use FALSE for exact.'),
+  FunctionInfo(
+    'VLOOKUP',
+    'Lookup',
+    'VLOOKUP(value, table, column, [exact])',
+    'Finds a value in the first column and returns a cell from the same row. Use FALSE for exact.',
+  ),
   FunctionInfo('HLOOKUP', 'Lookup', 'HLOOKUP(value, table, row, [exact])', 'Like VLOOKUP, along the first row.'),
-  FunctionInfo('XLOOKUP', 'Lookup', 'XLOOKUP(value, lookup_range, return_range, [if_not_found], [match_mode])', 'Finds a value and returns the cell next to it, in any direction.'),
+  FunctionInfo(
+    'XLOOKUP',
+    'Lookup',
+    'XLOOKUP(value, lookup_range, return_range, [if_not_found], [match_mode])',
+    'Finds a value and returns the cell next to it, in any direction.',
+  ),
   FunctionInfo('LOOKUP', 'Lookup', 'LOOKUP(value, lookup_range, [result_range])', 'Finds the closest smaller value in a sorted list.'),
   FunctionInfo('INDEX', 'Lookup', 'INDEX(range, row, [column])', 'The cell at a row and column of a range.'),
   FunctionInfo('MATCH', 'Lookup', 'MATCH(value, range, [type])', 'The position of a value in a range; 0 for exact.'),
@@ -153,7 +163,12 @@ const functionCatalog = <FunctionInfo>[
   FunctionInfo('ROWS', 'Lookup', 'ROWS(range)', 'Number of rows in a range.'),
   FunctionInfo('COLUMNS', 'Lookup', 'COLUMNS(range)', 'Number of columns in a range.'),
   // Money
-  FunctionInfo('PMT', 'Money', 'PMT(rate, periods, present_value, [future_value], [type])', 'The payment of a loan each period. Rate is per period, for example 5%/12.'),
+  FunctionInfo(
+    'PMT',
+    'Money',
+    'PMT(rate, periods, present_value, [future_value], [type])',
+    'The payment of a loan each period. Rate is per period, for example 5%/12.',
+  ),
   FunctionInfo('FV', 'Money', 'FV(rate, periods, payment, [present_value], [type])', 'What regular savings will be worth.'),
   FunctionInfo('PV', 'Money', 'PV(rate, periods, payment, [future_value], [type])', 'What regular payments are worth today.'),
   FunctionInfo('NPER', 'Money', 'NPER(rate, payment, present_value, [future_value], [type])', 'How many periods a loan or saving plan takes.'),

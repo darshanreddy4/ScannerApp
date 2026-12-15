@@ -629,6 +629,9 @@ void main() {
       'Edit text in a PDF',
       'Edit a Word file',
       'Edit text in a Word file',
+      'Word to PDF',
+      'PDF to Word',
+      'Text to PDF',
       'Combine files',
       'Compress PDF',
       'Lock or unlock PDF',
@@ -640,6 +643,11 @@ void main() {
       'PDF to pictures',
       'Flatten PDF',
       'Spreadsheets (Excel and CSV)',
+      'PDF to Excel',
+      'Excel to PDF',
+      'Excel to CSV',
+      'CSV to Excel',
+      'Merge Excel files',
       'Table to Excel',
       'Presentations (PowerPoint)',
       'Passport and ID photos',
@@ -649,9 +657,49 @@ void main() {
       'Remove photo data',
       'QR code generator',
     ]) {
-      await tester.scrollUntilVisible(find.text(title), 200);
+      await tester.scrollUntilVisible(find.text(title), 200, scrollable: find.byType(Scrollable).first, maxScrolls: 120);
       expect(find.text(title), findsOneWidget, reason: title);
     }
+  });
+
+  testWidgets('the search box narrows the tools to the ones that match, by name or by what people call them', (tester) async {
+    tester.view.physicalSize = const Size(400 * 3, 800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ToolsView())));
+    final search = find.byKey(const ValueKey('tools-search'));
+    expect(search, findsOneWidget);
+
+    await tester.enterText(search, 'excel');
+    await tester.pump();
+    expect(find.text('Excel to PDF'), findsOneWidget);
+    expect(find.text('PDF to Excel'), findsOneWidget);
+    expect(find.text('Compress PDF'), findsNothing);
+    expect(find.text('Passport and ID photos'), findsNothing);
+
+    await tester.enterText(search, 'merge');
+    await tester.pump();
+    expect(find.text('Combine files'), findsOneWidget, reason: 'found by a word it is known by');
+    expect(find.text('Merge Excel files'), findsOneWidget);
+
+    await tester.enterText(search, 'pdf word');
+    await tester.pump();
+    expect(find.text('PDF to Word'), findsOneWidget, reason: 'every word has to match');
+    expect(find.text('Word to PDF'), findsOneWidget);
+    expect(find.text('Compress PDF'), findsNothing);
+
+    await tester.enterText(search, 'ocr');
+    await tester.pump();
+    expect(find.text('OCR and translate'), findsOneWidget);
+
+    await tester.enterText(search, 'zzzz');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tools-none')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('tools-search-clear')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('tools-none')), findsNothing);
+    expect(find.text('Read PDF or Word'), findsOneWidget, reason: 'the full list is back');
   });
 
   testWidgets('Table to Excel asks whether to scan or choose a photo, and closing the question does nothing', (tester) async {
@@ -659,7 +707,9 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ToolsView())));
-    await tester.scrollUntilVisible(find.text('Table to Excel'), 200);
+    await tester.scrollUntilVisible(find.text('Table to Excel'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Table to Excel'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Table to Excel'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('table-camera')), findsOneWidget);

@@ -52,7 +52,15 @@ void main() {
         expect(() => XmlDocument.parse(entry.value), returnsNormally, reason: entry.key);
       }
       final types = parts['[Content_Types].xml']!;
-      expect(types, allOf(contains('/ppt/notesSlides/notesSlide1.xml'), contains('/ppt/notesMasters/notesMaster1.xml'), contains('presentationml.notesSlide+xml'), contains('presentationml.notesMaster+xml')));
+      expect(
+        types,
+        allOf(
+          contains('/ppt/notesSlides/notesSlide1.xml'),
+          contains('/ppt/notesMasters/notesMaster1.xml'),
+          contains('presentationml.notesSlide+xml'),
+          contains('presentationml.notesMaster+xml'),
+        ),
+      );
       expect(parts['ppt/_rels/presentation.xml.rels'], contains('notesMaster'));
       final pres = XmlDocument.parse(parts['ppt/presentation.xml']!).rootElement.childElements.map((c) => c.name.local).toList();
       expect(pres, containsAllInOrder(['sldMasterIdLst', 'notesMasterIdLst', 'sldIdLst', 'sldSz', 'notesSz']));

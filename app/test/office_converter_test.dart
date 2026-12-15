@@ -1,8 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:doculoom/features/text_edit/docx/docx_document.dart';
 import 'package:doculoom/core/error/failures.dart';
 import 'package:doculoom/core/error/result.dart';
 import 'package:doculoom/features/importer/domain/importer.dart';
@@ -38,6 +41,7 @@ void main() {
     File(photo).writeAsBytesSync(img.encodePng(image));
     converter = OfficeConverter(
       workDir: () async => work,
+      loadAsset: (a) => File(a).readAsBytes(),
       slideConversions: SlideConverter(importer: _Importer([photo, photo])).convert,
     );
   });
@@ -58,6 +62,61 @@ void main() {
       expect(sales, contains('Apple,3,1.50,4.5,2024-03-02,#DIV/0!'), reason: 'formulas without stored results are calculated');
       expect(sales, contains('Sum,,,'));
       expect(File(csvs.last.path).readAsStringSync(), contains('"line1\nline2 & <tag>"'));
+    });
+  });
+
+  testWidgets('Word to PDF keeps the pages, PDF to Word keeps the words, PDF to Excel finds the tables', (tester) async {
+    await tester.runAsync(() async {
+      final pdf = (await converter.convert(OfficeConversion.docxToPdf, ['test/fixtures/text_edit/sample.docx'])).single;
+      expect(pdf.name, 'sample.pdf');
+      expect(pdf.mimeType, 'application/pdf');
+      expect(String.fromCharCodes(File(pdf.path).readAsBytesSync().take(5)), '%PDF-');
+
+      final regular = pw.Font.ttf(ByteData.sublistView(File('assets/fonts/Roboto-Regular.ttf').readAsBytesSync()));
+      final doc = pw.Document(
+        theme: pw.ThemeData.withFont(base: regular, bold: regular),
+      );
+      doc.addPage(
+        pw.Page(
+          build: (_) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text('Prices'),
+              pw.SizedBox(height: 12),
+              pw.TableHelper.fromTextArray(
+                headers: ['Item', 'Qty'],
+                data: [
+                  ['Pen', '4'],
+                  ['Ink', '9'],
+                ],
+                cellAlignment: pw.Alignment.centerLeft,
+              ),
+            ],
+          ),
+        ),
+      );
+      final source = File(p.join(work.path, 'prices.pdf'))..writeAsBytesSync(await doc.save());
+
+      final word = (await converter.convert(OfficeConversion.pdfToDocx, [source.path])).single;
+      expect(word.openAs, 'docx');
+      final text = [
+        for (final b in DocxDocument.open(File(word.path).readAsBytesSync()).view())
+          if (b is ParaBlock) b.text,
+      ].join('\n');
+      expect(text, contains('Prices'));
+      expect(text, contains('Pen'));
+
+      final sheet = (await converter.convert(OfficeConversion.pdfToXlsx, [source.path])).single;
+      expect(sheet.openAs, 'sheet');
+      final wb = readXlsx(File(sheet.path).readAsBytesSync());
+      expect(wb.sheets.single.name, 'Table 1');
+      expect((wb.sheets.single.cellAt(1, 1).value as NumberValue).number, 4);
+
+      final blank = File(p.join(work.path, 'blank.pdf'));
+      final empty = pw.Document()..addPage(pw.Page(build: (_) => pw.SizedBox()));
+      blank.writeAsBytesSync(await empty.save());
+      await expectLater(converter.convert(OfficeConversion.pdfToDocx, [blank.path]), throwsA(isA<ImportFailure>()));
+      await expectLater(converter.convert(OfficeConversion.pdfToXlsx, [blank.path]), throwsA(isA<ImportFailure>()));
     });
   });
 

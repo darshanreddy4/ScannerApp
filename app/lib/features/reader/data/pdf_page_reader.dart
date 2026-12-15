@@ -843,6 +843,13 @@ class ShowOp {
   final String kind;
 }
 
+/// A picture the page draws: the object that holds it and the box it covers, in the page's units.
+class PlacedImage {
+  const PlacedImage({required this.ref, required this.box});
+  final PdfObj ref;
+  final PdfBox box;
+}
+
 /// Everything a page draws as text.
 class PageInterpretation {
   PageInterpretation({
@@ -853,7 +860,11 @@ class PageInterpretation {
     required this.text,
     required this.boxes,
     required this.geometry,
+    this.images = const [],
   });
+
+  /// The pictures, in the order they are drawn.
+  final List<PlacedImage> images;
   final PdfPageInfo page;
 
   /// The page's drawing instructions, decoded and joined.
@@ -1016,6 +1027,7 @@ PageInterpretation interpretPage(PdfReader file, PdfPageInfo page) {
   final fonts = HashMap<PdfDict, PdfFont?>.identity();
   final glyphs = <PdfGlyph>[];
   final ops = <ShowOp>[];
+  final images = <PlacedImage>[];
 
   Uint8List content() {
     final c = file.res(page.dict['Contents']);
@@ -1212,6 +1224,17 @@ PageInterpretation interpretPage(PdfReader file, PdfPageInfo page) {
         case 'Do':
           if (depth < 6 && args.isNotEmpty && args[0] is String) {
             final x = file.res(xobjects?[args[0]! as String]);
+            if (x is PdfStream && x.dict.nameOf('Subtype') == 'Image') {
+              final m = gs.ctm;
+              final xs = [m[4], m[0] + m[4], m[2] + m[4], m[0] + m[2] + m[4]];
+              final ys = [m[5], m[1] + m[5], m[3] + m[5], m[1] + m[3] + m[5]];
+              images.add(
+                PlacedImage(
+                  ref: xobjects![args[0]! as String]!,
+                  box: PdfBox(xs.reduce(math.min), ys.reduce(math.min), xs.reduce(math.max), ys.reduce(math.max)),
+                ),
+              );
+            }
             if (x is PdfStream && x.dict.nameOf('Subtype') == 'Form') {
               final form = file.decoded(x);
               if (form != null) {
@@ -1239,5 +1262,6 @@ PageInterpretation interpretPage(PdfReader file, PdfPageInfo page) {
     text: builder.text.toString(),
     boxes: builder.boxes,
     geometry: PageGeometry(page),
+    images: images,
   );
 }

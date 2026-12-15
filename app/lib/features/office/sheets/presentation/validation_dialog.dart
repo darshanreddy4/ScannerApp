@@ -78,7 +78,12 @@ class _ValidationSheetState extends State<_ValidationSheet> {
                   runSpacing: 4,
                   children: [
                     for (final k in _kinds)
-                      ChoiceChip(key: ValueKey('valid_kind_${k.$1.name}'), label: Text(k.$2), selected: _kind == k.$1, onSelected: (_) => setState(() => _kind = k.$1)),
+                      ChoiceChip(
+                        key: ValueKey('valid_kind_${k.$1.name}'),
+                        label: Text(k.$2),
+                        selected: _kind == k.$1,
+                        onSelected: (_) => setState(() => _kind = k.$1),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -121,10 +126,16 @@ class _ValidationSheetState extends State<_ValidationSheet> {
           padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 16),
           child: Row(
             children: [
-              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
+              Expanded(
+                child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: FilledButton(key: const ValueKey('valid_apply'), onPressed: _ready ? () => Navigator.pop(context, _rule()) : null, child: const Text('Apply')),
+                child: FilledButton(
+                  key: const ValueKey('valid_apply'),
+                  onPressed: _ready ? () => Navigator.pop(context, _rule()) : null,
+                  child: const Text('Apply'),
+                ),
               ),
             ],
           ),

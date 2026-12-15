@@ -73,7 +73,11 @@ class _NewSpreadsheetSheetState extends State<_NewSpreadsheetSheet> {
 
   Future<void> _remove(File file) async {
     final name = p.basenameWithoutExtension(file.path);
-    final ok = await confirmDestructive(context, title: 'Delete template?', message: '"$name" is removed from My templates. Spreadsheets made from it are kept.');
+    final ok = await confirmDestructive(
+      context,
+      title: 'Delete template?',
+      message: '"$name" is removed from My templates. Spreadsheets made from it are kept.',
+    );
     if (!ok || !mounted) return;
     await widget.store.delete(file);
     if (mounted) setState(() => _mine = widget.store.list());
@@ -97,7 +101,10 @@ class _NewSpreadsheetSheetState extends State<_NewSpreadsheetSheet> {
 
   @override
   Widget build(BuildContext context) {
-    List<SheetTemplate> group(String g) => [for (final t in sheetTemplates) if (t.group == g && t.id != 'blank') t];
+    List<SheetTemplate> group(String g) => [
+      for (final t in sheetTemplates)
+        if (t.group == g && t.id != 'blank') t,
+    ];
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
@@ -131,11 +138,7 @@ class _NewSpreadsheetSheetState extends State<_NewSpreadsheetSheet> {
                           key: ValueKey('mine-${p.basenameWithoutExtension(f.path)}'),
                           leading: const Icon(AppIcons.sheet, color: AppColors.primary),
                           title: Text(p.basenameWithoutExtension(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          trailing: IconButton(
-                            tooltip: tr('Delete'),
-                            icon: const Icon(AppIcons.delete, size: 20),
-                            onPressed: () => _remove(f),
-                          ),
+                          trailing: IconButton(tooltip: tr('Delete'), icon: const Icon(AppIcons.delete, size: 20), onPressed: () => _remove(f)),
                           onTap: () => Navigator.pop(context, _SheetPick(mine: f)),
                         ),
                     ],

@@ -23,7 +23,20 @@ String newSlideXml({required bool withPlaceholders}) =>
 
 /// A text box a layout offers. A null position takes the place the master gives that kind of box.
 class PhSpec {
-  const PhSpec(this.name, {this.type, this.idx, this.x, this.y, this.w, this.h, this.size, this.algn, this.anchor, this.bullet = true, this.prompt = 'Click to edit text'});
+  const PhSpec(
+    this.name, {
+    this.type,
+    this.idx,
+    this.x,
+    this.y,
+    this.w,
+    this.h,
+    this.size,
+    this.algn,
+    this.anchor,
+    this.bullet = true,
+    this.prompt = 'Click to edit text',
+  });
   final String name;
   final String? type;
   final String? idx;
@@ -52,10 +65,7 @@ String _band(int id, String name, int x, int y, int w, int h, {String color = 'a
 
 /// The layouts a new presentation carries. The first is the one for "Title and Content".
 const deckLayouts = <LayoutSpec>[
-  LayoutSpec('obj', 'Title and Content', [
-    PhSpec('Title 1', type: 'title', prompt: 'Click to edit title'),
-    PhSpec('Content Placeholder 2', idx: '1'),
-  ]),
+  LayoutSpec('obj', 'Title and Content', [PhSpec('Title 1', type: 'title', prompt: 'Click to edit title'), PhSpec('Content Placeholder 2', idx: '1')]),
   LayoutSpec('blank', 'Blank', []),
   LayoutSpec('title', 'Title Slide', [
     PhSpec('Title 1', type: 'ctrTitle', x: 1524000, y: 1400000, w: 9144000, h: 2000000, size: 5400, algn: 'ctr', anchor: 'b', prompt: 'Click to edit title'),

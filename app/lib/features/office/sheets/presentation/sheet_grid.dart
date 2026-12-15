@@ -194,12 +194,7 @@ class _SheetGridState extends State<SheetGrid> {
           animation: Listenable.merge([_vertical, _horizontal]),
           builder: (context, _) {
             final h = _horizontal.hasClients ? _horizontal.positions.first.pixels : 0.0, v = _vertical.hasClients ? _vertical.positions.first.pixels : 0.0;
-            return Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                for (var i = 0; i < _sheet.charts.length; i++) _chartBox(i, _sheet.charts[i], data[i], h, v),
-              ],
-            );
+            return Stack(clipBehavior: Clip.hardEdge, children: [for (var i = 0; i < _sheet.charts.length; i++) _chartBox(i, _sheet.charts[i], data[i], h, v)]);
           },
         ),
       ),
@@ -242,7 +237,11 @@ class _SheetGridState extends State<SheetGrid> {
                     : Center(
                         child: Padding(
                           padding: const EdgeInsets.all(8),
-                          child: Text(chart.label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+                          child: Text(
+                            chart.label,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                          ),
                         ),
                       ),
               ),
@@ -475,7 +474,12 @@ class _SheetGridState extends State<SheetGrid> {
           },
         );
         if (_sheet.charts.isEmpty) return table;
-        return Stack(children: [Positioned.fill(child: table), _chartLayer(chartData, rowHeader, colHeader)]);
+        return Stack(
+          children: [
+            Positioned.fill(child: table),
+            _chartLayer(chartData, rowHeader, colHeader),
+          ],
+        );
       },
     );
   }

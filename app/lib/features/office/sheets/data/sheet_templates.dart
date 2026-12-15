@@ -106,7 +106,16 @@ Workbook _budget() {
     ..formula('B7', 'SUM(B4:B6)', _moneyTotal)
     ..formula('C7', 'SUM(C4:C6)', _moneyTotal)
     ..headers(9, ['Spending', 'Planned', 'Actual', 'Difference']);
-  const spending = [('Rent', 9000.0), ('Food', 6000.0), ('Travel', 2000.0), ('Bills and phone', 2500.0), ('Education', 3000.0), ('Health', 1000.0), ('Fun', 1500.0), ('Savings', 3000.0)];
+  const spending = [
+    ('Rent', 9000.0),
+    ('Food', 6000.0),
+    ('Travel', 2000.0),
+    ('Bills and phone', 2500.0),
+    ('Education', 3000.0),
+    ('Health', 1000.0),
+    ('Fun', 1500.0),
+    ('Savings', 3000.0),
+  ];
   for (var i = 0; i < spending.length; i++) {
     final r = 10 + i;
     t
@@ -237,8 +246,7 @@ Workbook _attendance() {
       ..formula('M$r', 'COUNTIF(B$r:K$r,"A")', _center)
       ..formula('N$r', 'IF(L$r+M$r=0,"",L$r/(L$r+M$r))', _pct);
   }
-  t
-    ..text('A17', 'Present each day', _totalLabel);
+  t..text('A17', 'Present each day', _totalLabel);
   for (var d = 1; d <= 10; d++) {
     t.formula('${_col(d)}17', 'COUNTIF(${_col(d)}4:${_col(d)}15,"P")', _moneyTotal);
   }

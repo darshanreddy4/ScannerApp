@@ -24,7 +24,10 @@ Future<void> showSeriesEditor(BuildContext context, SheetCubit cubit, int chartI
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (_) => BlocProvider.value(value: cubit, child: _SeriesSheet(chartIndex: chartIndex)),
+  builder: (_) => BlocProvider.value(
+    value: cubit,
+    child: _SeriesSheet(chartIndex: chartIndex),
+  ),
 );
 
 class _SeriesSheet extends StatefulWidget {
@@ -46,7 +49,8 @@ class _SeriesSheetState extends State<_SeriesSheet> {
       buildWhen: (a, b) => a.version != b.version,
       builder: (context, _) {
         final charts = cubit.sheet.charts;
-        if (widget.chartIndex >= charts.length) return const SizedBox(height: 120, child: Center(child: Text('No charts yet. Select cells and choose Add chart.')));
+        if (widget.chartIndex >= charts.length)
+          return const SizedBox(height: 120, child: Center(child: Text('No charts yet. Select cells and choose Add chart.')));
         final chart = charts[widget.chartIndex];
         final data = cubit.chartData(chart);
         final index = _selected.clamp(0, chart.series.length - 1);
@@ -94,7 +98,10 @@ class _SeriesSheetState extends State<_SeriesSheet> {
                         width: 32,
                         height: 32,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: s.color == null ? AppColors.primary : AppColors.border, width: s.color == null ? 3 : 1)),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: s.color == null ? AppColors.primary : AppColors.border, width: s.color == null ? 3 : 1),
+                        ),
                         child: Icon(Icons.autorenew, size: 16, color: auto),
                       ),
                     ),
@@ -209,7 +216,12 @@ class _SeriesSheetState extends State<_SeriesSheet> {
                     for (var i = 0; i < data.points && i < 24; i++)
                       ChoiceChip(
                         key: ValueKey('point_chip_$i'),
-                        avatar: CircleAvatar(radius: 7, backgroundColor: Color(s.pointColor(i) ?? (pie ? chartPalette[i % chartPalette.length] : (s.color ?? chartPalette[index % chartPalette.length])))),
+                        avatar: CircleAvatar(
+                          radius: 7,
+                          backgroundColor: Color(
+                            s.pointColor(i) ?? (pie ? chartPalette[i % chartPalette.length] : (s.color ?? chartPalette[index % chartPalette.length])),
+                          ),
+                        ),
                         label: Text(i < data.categories.length ? data.categories[i] : '${i + 1}'),
                         selected: i == _point.clamp(0, 23),
                         onSelected: (_) => setState(() => _point = i),
@@ -228,7 +240,13 @@ class _SeriesSheetState extends State<_SeriesSheet> {
                         width: 32,
                         height: 32,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: s.pointColor(_point) == null ? AppColors.primary : AppColors.border, width: s.pointColor(_point) == null ? 3 : 1)),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: s.pointColor(_point) == null ? AppColors.primary : AppColors.border,
+                            width: s.pointColor(_point) == null ? 3 : 1,
+                          ),
+                        ),
                         child: const Icon(Icons.autorenew, size: 16),
                       ),
                     ),

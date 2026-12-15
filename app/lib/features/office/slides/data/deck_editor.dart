@@ -476,7 +476,9 @@ class DeckEditor {
     }
     if (l > 0 || t > 0 || r > 0 || b > 0) {
       String u(double v) => (v * 100000).round().toString();
-      final rect = _fragment('<a:srcRect${l > 0 ? ' l="${u(l)}"' : ''}${t > 0 ? ' t="${u(t)}"' : ''}${r > 0 ? ' r="${u(r)}"' : ''}${b > 0 ? ' b="${u(b)}"' : ''}/>');
+      final rect = _fragment(
+        '<a:srcRect${l > 0 ? ' l="${u(l)}"' : ''}${t > 0 ? ' t="${u(t)}"' : ''}${r > 0 ? ' r="${u(r)}"' : ''}${b > 0 ? ' b="${u(b)}"' : ''}/>',
+      );
       final blip = _kids(blipFill, 'blip').firstOrNull;
       blip == null ? blipFill.children.insert(0, rect) : blipFill.children.insert(blipFill.children.indexOf(blip) + 1, rect);
     }
@@ -532,7 +534,9 @@ class DeckEditor {
   void _writeTransition(SlidePart slide, String kind) {
     final root = slide.doc.rootElement;
     root.children.removeWhere(
-      (c) => c is XmlElement && (c.name.local == 'transition' || (c.name.local == 'AlternateContent' && c.descendantElements.any((d) => d.name.local == 'transition'))),
+      (c) =>
+          c is XmlElement &&
+          (c.name.local == 'transition' || (c.name.local == 'AlternateContent' && c.descendantElements.any((d) => d.name.local == 'transition'))),
     );
     if (kind != 'none') {
       final inner = switch (kind) {

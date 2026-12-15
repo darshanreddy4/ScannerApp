@@ -103,7 +103,18 @@ Map<String, ({String id, String target, String type})> _readRels(Archive archive
   return out;
 }
 
-const _supported = {'barChart', 'lineChart', 'areaChart', 'pieChart', 'doughnutChart', 'scatterChart', 'bar3DChart', 'line3DChart', 'area3DChart', 'pie3DChart'};
+const _supported = {
+  'barChart',
+  'lineChart',
+  'areaChart',
+  'pieChart',
+  'doughnutChart',
+  'scatterChart',
+  'bar3DChart',
+  'line3DChart',
+  'area3DChart',
+  'pie3DChart',
+};
 
 Set<String> _axisIds(XmlElement e) => {for (final a in _kids(e, 'axId')) a.getAttribute('val') ?? ''};
 
@@ -247,7 +258,8 @@ String _strCache(List<String> items) =>
     '<c:strCache><c:ptCount val="${items.length}"/>${[for (var i = 0; i < items.length; i++) '<c:pt idx="$i"><c:v>${_esc(items[i])}</c:v></c:pt>'].join()}</c:strCache>';
 
 String _numCache(List<double?> items) =>
-    '<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${items.length}"/>${[for (var i = 0; i < items.length; i++) if (items[i] != null) '<c:pt idx="$i"><c:v>${_numText(items[i]!)}</c:v></c:pt>'].join()}</c:numCache>';
+    '<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${items.length}"/>${[for (var i = 0; i < items.length; i++)
+      if (items[i] != null) '<c:pt idx="$i"><c:v>${_numText(items[i]!)}</c:v></c:pt>'].join()}</c:numCache>';
 
 String _fill(int argb) => '<c:spPr><a:solidFill><a:srgbClr val="${_hex(argb)}"/></a:solidFill></c:spPr>';
 
@@ -333,14 +345,16 @@ String chartXml(SheetChart chart, ChartData data) {
     ChartKind.pie || ChartKind.doughnut => 3,
     ChartKind.scatter => 4,
   };
-  final groups = <({ChartKind kind, bool second})>{
-    for (var i = 0; i < count; i++) (kind: chart.kindOf(i), second: chart.secondaryOf(i)),
-  }.toList()..sort((a, b) => a.second == b.second ? rank(a.kind).compareTo(rank(b.kind)) : (a.second ? 1 : -1));
+  final groups = <({ChartKind kind, bool second})>{for (var i = 0; i < count; i++) (kind: chart.kindOf(i), second: chart.secondaryOf(i))}.toList()
+    ..sort((a, b) => a.second == b.second ? rank(a.kind).compareTo(rank(b.kind)) : (a.second ? 1 : -1));
   final hasSecond = groups.any((g) => g.second);
 
   final plot = StringBuffer();
   for (final g in groups) {
-    final series = [for (var i = 0; i < count; i++) if (chart.kindOf(i) == g.kind && chart.secondaryOf(i) == g.second) _seriesXml(chart, data, i)].join();
+    final series = [
+      for (var i = 0; i < count; i++)
+        if (chart.kindOf(i) == g.kind && chart.secondaryOf(i) == g.second) _seriesXml(chart, data, i),
+    ].join();
     final ids = g.second ? '<c:axId val="$cat2"/><c:axId val="$val2"/>' : '<c:axId val="$catId"/><c:axId val="$valId"/>';
     final stacked = chart.stacked && !g.second;
     final grouping = chart.percent && stacked ? 'percentStacked' : (stacked ? 'stacked' : null);
@@ -371,12 +385,14 @@ String chartXml(SheetChart chart, ChartData data) {
             '$percentFormat<c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="$catId"/>'
             '<c:crosses val="autoZero"/><c:crossBetween val="${chart.kind == ChartKind.area ? 'midCat' : 'between'}"/></c:valAx>'
             '${hasSecond ? '<c:catAx><c:axId val="$cat2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="1"/><c:axPos val="b"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="$val2"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>'
-                '<c:valAx><c:axId val="$val2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="r"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="$cat2"/><c:crosses val="max"/><c:crossBetween val="between"/></c:valAx>' : ''}';
+                      '<c:valAx><c:axId val="$val2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="r"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="$cat2"/><c:crosses val="max"/><c:crossBetween val="between"/></c:valAx>' : ''}';
 
   final title = chart.title.isEmpty
       ? ''
       : '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1400" b="0"/></a:pPr><a:r><a:rPr lang="en-US" sz="1400" b="0"/><a:t>${_esc(chart.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>';
-  final legend = chart.series.length > 1 || chart.kind.isPie ? '<c:legend><c:legendPos val="${chart.kind.isPie ? 'r' : 'b'}"/><c:overlay val="0"/></c:legend>' : '';
+  final legend = chart.series.length > 1 || chart.kind.isPie
+      ? '<c:legend><c:legendPos val="${chart.kind.isPie ? 'r' : 'b'}"/><c:overlay val="0"/></c:legend>'
+      : '';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<c:chartSpace xmlns:c="$_chartNs" xmlns:a="$_drawNs" xmlns:r="$_relNs"><c:roundedCorners val="0"/><c:chart>$title<c:autoTitleDeleted val="${chart.title.isEmpty ? 1 : 0}"/>'
       '<c:plotArea><c:layout/>$plot$axes</c:plotArea>$legend<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';

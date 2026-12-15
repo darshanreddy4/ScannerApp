@@ -188,10 +188,7 @@ void main() {
     }();
 
     test('a highlight is a multiplied colour over the text, and the page text is unchanged', () {
-      final edited = applyPdfEdits(
-        original,
-        const PdfEditPlan(marks: [AddedMark(page: 0, kind: 'highlight', x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.2)]),
-      );
+      final edited = applyPdfEdits(original, const PdfEditPlan(marks: [AddedMark(page: 0, kind: 'highlight', x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.2)]));
       final a = added(edited, 0);
       expect(a.ops, contains('/SVMul gs'));
       expect(a.ops, contains('1 0.9216 0.2314 rg'));
@@ -249,7 +246,14 @@ void main() {
 
     test('a file that is not a picture is refused with a message', () {
       expect(
-        () => applyPdfEdits(original, PdfEditPlan(pictures: [AddedPicture(page: 0, x: 0.1, y: 0.1, w: 0.2, bytes: Uint8List.fromList([1, 2, 3]), aspect: 1)])),
+        () => applyPdfEdits(
+          original,
+          PdfEditPlan(
+            pictures: [
+              AddedPicture(page: 0, x: 0.1, y: 0.1, w: 0.2, bytes: Uint8List.fromList([1, 2, 3]), aspect: 1),
+            ],
+          ),
+        ),
         throwsA(isA<PdfEditException>()),
       );
     });
@@ -270,7 +274,11 @@ void main() {
       final a = added(edited, 0);
       expect(a.ops, contains('/SVMul gs'));
       expect(a.ops, contains('/SVI1 Do'));
-      expect(a.ops.indexOf('/SVMul gs'), lessThan(a.ops.indexOf('Approved').isNegative ? a.ops.length : a.ops.indexOf('BT')), reason: 'drawings come before the text');
+      expect(
+        a.ops.indexOf('/SVMul gs'),
+        lessThan(a.ops.indexOf('Approved').isNegative ? a.ops.length : a.ops.indexOf('BT')),
+        reason: 'drawings come before the text',
+      );
       expect(analyzePdfForEditing(edited)[0].lines.map((l) => l.text), contains('Hi there'));
       final again = applyPdfEdits(edited, const PdfEditPlan(marks: [AddedMark(page: 0, kind: 'box', x0: 0.1, y0: 0.1, x1: 0.2, y1: 0.2)]));
       expect(read(again)[0].text, contains('Hi there'));

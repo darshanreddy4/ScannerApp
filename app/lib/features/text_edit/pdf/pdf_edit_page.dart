@@ -30,7 +30,14 @@ const _renderWidth = 1300;
 
 /// Shows a PDF page by page and lets its lines of text be retyped or removed and new text be added. Nothing leaves the phone.
 class PdfEditPage extends StatelessWidget {
-  const PdfEditPage({super.key, required this.path, this.libraryId, this.workDir = getTemporaryDirectory, this.openRenderer = PdfxPageRenderer.open, this.scanReader});
+  const PdfEditPage({
+    super.key,
+    required this.path,
+    this.libraryId,
+    this.workDir = getTemporaryDirectory,
+    this.openRenderer = PdfxPageRenderer.open,
+    this.scanReader,
+  });
   final String path;
 
   /// Finds the lines of text in the picture of a scanned page; by default the on-device text recognition.
@@ -199,7 +206,15 @@ class _EditViewState extends State<_EditView> {
     final done = <int>{};
     for (var j = 0; j < lines.length; j++) {
       final c = _coverFor(page, lines[j]);
-      if (edits.marks.any((m) => m.page == page && m.kind == 'cover' && (m.x0 - c.x0).abs() < 1e-6 && (m.y0 - c.y0).abs() < 1e-6 && (m.x1 - c.x1).abs() < 1e-6 && (m.y1 - c.y1).abs() < 1e-6)) {
+      if (edits.marks.any(
+        (m) =>
+            m.page == page &&
+            m.kind == 'cover' &&
+            (m.x0 - c.x0).abs() < 1e-6 &&
+            (m.y0 - c.y0).abs() < 1e-6 &&
+            (m.x1 - c.x1).abs() < 1e-6 &&
+            (m.y1 - c.y1).abs() < 1e-6,
+      )) {
         done.add(j);
       }
     }
@@ -233,10 +248,27 @@ class _EditViewState extends State<_EditView> {
       final h = pic.heightPt / heightPt;
       cubit.addScanEdit(
         cover,
-        picture: AddedPicture(page: page, x: line.left.clamp(0.0, 1 - w), y: (line.top + (line.height - h) / 2).clamp(0.0, (1 - h).clamp(0.0, 1.0)), w: w, bytes: pic.bytes, aspect: pic.aspect),
+        picture: AddedPicture(
+          page: page,
+          x: line.left.clamp(0.0, 1 - w),
+          y: (line.top + (line.height - h) / 2).clamp(0.0, (1 - h).clamp(0.0, 1.0)),
+          w: w,
+          bytes: pic.bytes,
+          aspect: pic.aspect,
+        ),
       );
     } else {
-      cubit.addScanEdit(cover, text: AddedText(page: page, x: line.left, y: (line.bottom - 0.2 * line.height).clamp(0.02, 0.99), text: text, sizePt: sizePt.roundToDouble(), rgb: line.ink));
+      cubit.addScanEdit(
+        cover,
+        text: AddedText(
+          page: page,
+          x: line.left,
+          y: (line.bottom - 0.2 * line.height).clamp(0.02, 0.99),
+          text: text,
+          sizePt: sizePt.roundToDouble(),
+          rgb: line.ink,
+        ),
+      );
     }
   }
 
@@ -252,7 +284,11 @@ class _EditViewState extends State<_EditView> {
     final w = (pic.widthPt / info.widthPt).clamp(0.02, 1.0);
     final h = pic.heightPt / heightPt;
     final top = l.box.top + (l.box.height - h) / 2;
-    cubit.replaceLineWithPicture(page, line, AddedPicture(page: page, x: l.box.left.clamp(0.0, 1 - w), y: top.clamp(0.0, (1 - h).clamp(0.0, 1.0)), w: w, bytes: pic.bytes, aspect: pic.aspect));
+    cubit.replaceLineWithPicture(
+      page,
+      line,
+      AddedPicture(page: page, x: l.box.left.clamp(0.0, 1 - w), y: top.clamp(0.0, (1 - h).clamp(0.0, 1.0)), w: w, bytes: pic.bytes, aspect: pic.aspect),
+    );
   }
 
   /// Draws added text as a picture when the built-in fonts cannot show it.
@@ -264,7 +300,9 @@ class _EditViewState extends State<_EditView> {
     final heightPt = info.widthPt / info.aspect;
     final w = (pic.widthPt / info.widthPt).clamp(0.02, 1.0);
     final h = pic.heightPt / heightPt;
-    cubit.addPicture(AddedPicture(page: page, x: x.clamp(0.0, 1 - w), y: (y - h / 2).clamp(0.0, (1 - h).clamp(0.0, 1.0)), w: w, bytes: pic.bytes, aspect: pic.aspect));
+    cubit.addPicture(
+      AddedPicture(page: page, x: x.clamp(0.0, 1 - w), y: (y - h / 2).clamp(0.0, (1 - h).clamp(0.0, 1.0)), w: w, bytes: pic.bytes, aspect: pic.aspect),
+    );
   }
 
   Future<void> _addText(int page, double x, double y) async {
@@ -327,7 +365,16 @@ class _EditViewState extends State<_EditView> {
 
   void _drawMark(int page, double x0, double y0, double x1, double y1) {
     context.read<PdfEditCubit>().addMark(
-      AddedMark(page: page, kind: _markKind, x0: x0.clamp(0.0, 1.0), y0: y0.clamp(0.0, 1.0), x1: x1.clamp(0.0, 1.0), y1: y1.clamp(0.0, 1.0), rgb: _markRgb, widthPt: _markKind == 'line' ? 3 : 2),
+      AddedMark(
+        page: page,
+        kind: _markKind,
+        x0: x0.clamp(0.0, 1.0),
+        y0: y0.clamp(0.0, 1.0),
+        x1: x1.clamp(0.0, 1.0),
+        y1: y1.clamp(0.0, 1.0),
+        rgb: _markRgb,
+        widthPt: _markKind == 'line' ? 3 : 2,
+      ),
     );
   }
 
@@ -345,7 +392,16 @@ class _EditViewState extends State<_EditView> {
     } else {
       cubit.replaceMark(
         index,
-        AddedMark(page: current.page, kind: current.kind, x0: current.x0, y0: current.y0, x1: current.x1, y1: current.y1, rgb: result, widthPt: current.widthPt),
+        AddedMark(
+          page: current.page,
+          kind: current.kind,
+          x0: current.x0,
+          y0: current.y0,
+          x1: current.x1,
+          y1: current.y1,
+          rgb: result,
+          widthPt: current.widthPt,
+        ),
       );
     }
   }
@@ -365,7 +421,16 @@ class _EditViewState extends State<_EditView> {
       final info = cubit.state.pages[page];
       const w = 0.3;
       final h = w * info.aspect / (size.width / size.height);
-      cubit.addPicture(AddedPicture(page: page, x: (x - w / 2).clamp(0.0, 1 - w), y: (y - h / 2).clamp(0.0, (1 - h).clamp(0.0, 1.0)), w: w, bytes: bytes, aspect: size.width / size.height));
+      cubit.addPicture(
+        AddedPicture(
+          page: page,
+          x: (x - w / 2).clamp(0.0, 1 - w),
+          y: (y - h / 2).clamp(0.0, (1 - h).clamp(0.0, 1.0)),
+          w: w,
+          bytes: bytes,
+          aspect: size.width / size.height,
+        ),
+      );
     } catch (_) {
       if (mounted) showMessage(context, 'That picture could not be added.');
     }
@@ -577,7 +642,10 @@ class _EditViewState extends State<_EditView> {
                     ],
                   ),
                   if (_scanning)
-                    const Padding(padding: EdgeInsets.only(top: 6), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
                   else if (noText && (scanned == null || scanned.isEmpty))
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -862,7 +930,12 @@ class _PageCanvas extends StatelessWidget {
                       ),
                     ),
                     for (var i = 0; i < edits.marks.length; i++)
-                      if (edits.marks[i].page == index) Positioned.fill(child: IgnorePointer(child: CustomPaint(key: ValueKey('pdf-mark-$i'), painter: _MarkPainter(edits.marks[i], pxPerPt)))),
+                      if (edits.marks[i].page == index)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(key: ValueKey('pdf-mark-$i'), painter: _MarkPainter(edits.marks[i], pxPerPt)),
+                          ),
+                        ),
                     if (mode == _Mode.add || mode == _Mode.picture)
                       Positioned.fill(
                         child: GestureDetector(
@@ -929,7 +1002,13 @@ class _PageCanvas extends StatelessWidget {
       width: pw,
       height: ph,
       child: interactive
-          ? _Draggable(key: ValueKey('pdf-picture-$i'), onHold: (v) => hold.value = v, onTap: () => onPicture(i), onMoved: (dx, dy) => onMovePicture(i, pic.x + dx / w, pic.y + dy / h), child: child)
+          ? _Draggable(
+              key: ValueKey('pdf-picture-$i'),
+              onHold: (v) => hold.value = v,
+              onTap: () => onPicture(i),
+              onMoved: (dx, dy) => onMovePicture(i, pic.x + dx / w, pic.y + dy / h),
+              child: child,
+            )
           : IgnorePointer(child: child),
     );
   }
@@ -1188,7 +1267,16 @@ class _MarkLayerState extends State<_MarkLayer> {
           ? const SizedBox.expand()
           : CustomPaint(
               painter: _MarkPainter(
-                AddedMark(page: widget.page, kind: widget.kind, x0: a.dx, y0: a.dy, x1: b.dx, y1: b.dy, rgb: widget.rgb, widthPt: widget.kind == 'line' ? 3 : 2),
+                AddedMark(
+                  page: widget.page,
+                  kind: widget.kind,
+                  x0: a.dx,
+                  y0: a.dy,
+                  x1: b.dx,
+                  y1: b.dy,
+                  rgb: widget.rgb,
+                  widthPt: widget.kind == 'line' ? 3 : 2,
+                ),
                 widget.pxPerPt,
               ),
               child: const SizedBox.expand(),
@@ -1215,9 +1303,22 @@ class _MarkPainter extends CustomPainter {
       case 'cover':
         canvas.drawRect(rect, Paint()..color = color);
       case 'box':
-        canvas.drawRect(rect, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = m.widthPt * pxPerPt);
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = m.widthPt * pxPerPt,
+        );
       case 'line':
-        canvas.drawLine(a, b, Paint()..color = color..strokeWidth = m.widthPt * pxPerPt..strokeCap = StrokeCap.round);
+        canvas.drawLine(
+          a,
+          b,
+          Paint()
+            ..color = color
+            ..strokeWidth = m.widthPt * pxPerPt
+            ..strokeCap = StrokeCap.round,
+        );
     }
   }
 

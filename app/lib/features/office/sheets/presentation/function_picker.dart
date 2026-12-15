@@ -7,12 +7,8 @@ import '../../../../core/widgets/text.dart';
 import '../domain/function_catalog.dart';
 
 /// Lets the person look through the spreadsheet functions and pick one; returns its name.
-Future<String?> pickFunction(BuildContext context) => showModalBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  builder: (_) => const _FunctionSheet(),
-);
+Future<String?> pickFunction(BuildContext context) =>
+    showModalBottomSheet<String>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const _FunctionSheet());
 
 class _FunctionSheet extends StatefulWidget {
   const _FunctionSheet();
@@ -48,7 +44,11 @@ class _FunctionSheetState extends State<_FunctionSheet> {
                 controller: _search,
                 onChanged: (_) => setState(() {}),
                 autocorrect: false,
-                decoration: InputDecoration(hintText: tr('Search functions, such as SUM or lookup'), prefixIcon: const Icon(AppIcons.search, size: 18), isDense: true),
+                decoration: InputDecoration(
+                  hintText: tr('Search functions, such as SUM or lookup'),
+                  prefixIcon: const Icon(AppIcons.search, size: 18),
+                  isDense: true,
+                ),
               ),
             ),
             SizedBox(

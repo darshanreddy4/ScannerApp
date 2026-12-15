@@ -222,7 +222,9 @@ void _writeNotes(PptxDeck deck, Map<String, Uint8List> files) {
     final root = pres.rootElement;
     if (root.getAttribute('xmlns:r') == null) root.setAttribute('xmlns:r', _relNs);
     if (!root.childElements.any((e) => e.name.local == 'notesMasterIdLst')) {
-      final list = XmlDocument.parse('<p:notesMasterIdLst xmlns:p="$_pNs" xmlns:r="$_relNs"><p:notesMasterId r:id="rId$n"/></p:notesMasterIdLst>').rootElement.copy();
+      final list = XmlDocument.parse(
+        '<p:notesMasterIdLst xmlns:p="$_pNs" xmlns:r="$_relNs"><p:notesMasterId r:id="rId$n"/></p:notesMasterIdLst>',
+      ).rootElement.copy();
       final at = root.children.indexWhere((c) => c is XmlElement && const {'handoutMasterIdLst', 'sldIdLst', 'sldSz', 'notesSz'}.contains(c.name.local));
       at < 0 ? root.children.add(list) : root.children.insert(at, list);
     }

@@ -43,7 +43,8 @@ List<int>? _scaleColors(XmlElement rule, List<int> theme) {
   final colors = [for (final c in _kids(scale, 'color')) parseColor(c, theme)];
   if (colors.any((c) => c == null)) return null;
   final types = [for (final p in points) p.getAttribute('type')];
-  final ok = (types.length == 2 && types[0] == 'min' && types[1] == 'max') ||
+  final ok =
+      (types.length == 2 && types[0] == 'min' && types[1] == 'max') ||
       (types.length == 3 && types[0] == 'min' && types[1] == 'percentile' && points[1].getAttribute('val') == '50' && types[2] == 'max');
   if (!ok || colors.length != types.length) return null;
   return [for (final c in colors) c!];
@@ -127,14 +128,18 @@ List<XmlElement> condElements(List<CondRule> rules, int Function(DxfStyle) dxfId
     final XmlElement rule;
     switch (r.kind) {
       case CondKind.scale:
-        rule = el('cfRule', {'type': 'colorScale', 'priority': priority}, [
-          el('colorScale', const {}, [
-            el('cfvo', {'type': 'min'}),
-            if (r.scale.length == 3) el('cfvo', {'type': 'percentile', 'val': '50'}),
-            el('cfvo', {'type': 'max'}),
-            for (final c in r.scale) el('color', {'rgb': _argb(c)}),
-          ]),
-        ]);
+        rule = el(
+          'cfRule',
+          {'type': 'colorScale', 'priority': priority},
+          [
+            el('colorScale', const {}, [
+              el('cfvo', {'type': 'min'}),
+              if (r.scale.length == 3) el('cfvo', {'type': 'percentile', 'val': '50'}),
+              el('cfvo', {'type': 'max'}),
+              for (final c in r.scale) el('color', {'rgb': _argb(c)}),
+            ]),
+          ],
+        );
       case CondKind.duplicates:
         rule = el('cfRule', {'type': 'duplicateValues', 'dxfId': '${dxfId(r.look)}', 'priority': priority});
       case CondKind.textContains:
@@ -142,7 +147,9 @@ List<XmlElement> condElements(List<CondRule> rules, int Function(DxfStyle) dxfId
         rule = el(
           'cfRule',
           {'type': 'containsText', 'dxfId': '${dxfId(r.look)}', 'priority': priority, 'operator': 'containsText', 'text': r.a},
-          [el('formula', const {}, [XmlText('NOT(ISERROR(SEARCH("${r.a.replaceAll('"', '""')}",$first)))')])],
+          [
+            el('formula', const {}, [XmlText('NOT(ISERROR(SEARCH("${r.a.replaceAll('"', '""')}",$first)))')]),
+          ],
         );
       default:
         rule = el(

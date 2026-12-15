@@ -1,7 +1,8 @@
 /// Text of the signature places, the signature colour and the first-start tour.
 
 const Map<String, String> hiSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'हर पेज की अपनी जगह होती है: पेज चुनें, फिर हस्ताक्षर को खींचें या नीचे कोई जगह चुनें।',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'हर पेज की अपनी जगह होती है: पेज चुनें, फिर हस्ताक्षर को खींचें या नीचे कोई जगह चुनें।',
   'Sign this page': 'इस पेज पर हस्ताक्षर करें',
   'Where on the page': 'पेज पर कहाँ',
   'Top-left': 'ऊपर बाएँ',
@@ -18,7 +19,8 @@ const Map<String, String> hiSignTour = {
   'Take a quick tour': 'छोटा टूर लें',
   'Get started': 'शुरू करें',
   'Fix photos and sign PDFs': 'फोटो ठीक करें और PDF पर हस्ताक्षर करें',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'सही साइज़ के पासपोर्ट फोटो, छोटी फ़ाइलें और किसी भी पेज पर आपके हस्ताक्षर।',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'सही साइज़ के पासपोर्ट फोटो, छोटी फ़ाइलें और किसी भी पेज पर आपके हस्ताक्षर।',
   'Merge, edit and compare PDFs': 'PDF मर्ज करें, एडिट करें और तुलना करें',
   'Combine files, change pages and see what changed between two versions.': 'फ़ाइलें जोड़ें, पेज बदलें और देखें कि दो वर्शन के बीच क्या बदला।',
   'Word, Excel and PowerPoint': 'Word, Excel और PowerPoint',
@@ -28,7 +30,8 @@ const Map<String, String> hiSignTour = {
 };
 
 const Map<String, String> esSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Cada página conserva su propio lugar: elija una página y arrastre la firma o toque un lugar de abajo.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Cada página conserva su propio lugar: elija una página y arrastre la firma o toque un lugar de abajo.',
   'Sign this page': 'Firmar esta página',
   'Where on the page': 'Dónde en la página',
   'Top-left': 'Arriba a la izquierda',
@@ -45,7 +48,8 @@ const Map<String, String> esSignTour = {
   'Take a quick tour': 'Hacer un recorrido rápido',
   'Get started': 'Empezar',
   'Fix photos and sign PDFs': 'Arregle fotos y firme PDF',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Fotos de pasaporte del tamaño correcto, archivos más pequeños y su firma en cualquier página.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Fotos de pasaporte del tamaño correcto, archivos más pequeños y su firma en cualquier página.',
   'Merge, edit and compare PDFs': 'Una, edite y compare PDF',
   'Combine files, change pages and see what changed between two versions.': 'Combine archivos, cambie páginas y vea qué cambió entre dos versiones.',
   'Word, Excel and PowerPoint': 'Word, Excel y PowerPoint',
@@ -55,7 +59,8 @@ const Map<String, String> esSignTour = {
 };
 
 const Map<String, String> frSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Chaque page garde sa place : choisissez une page, puis faites glisser la signature ou touchez un emplacement ci-dessous.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Chaque page garde sa place : choisissez une page, puis faites glisser la signature ou touchez un emplacement ci-dessous.',
   'Sign this page': 'Signer cette page',
   'Where on the page': 'Où sur la page',
   'Top-left': 'En haut à gauche',
@@ -72,9 +77,11 @@ const Map<String, String> frSignTour = {
   'Take a quick tour': 'Faire une visite rapide',
   'Get started': 'Commencer',
   'Fix photos and sign PDFs': 'Corrigez des photos et signez des PDF',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Photos de passeport au bon format, fichiers plus légers et votre signature sur n’importe quelle page.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Photos de passeport au bon format, fichiers plus légers et votre signature sur n’importe quelle page.',
   'Merge, edit and compare PDFs': 'Fusionnez, modifiez et comparez des PDF',
-  'Combine files, change pages and see what changed between two versions.': 'Réunissez des fichiers, modifiez des pages et voyez ce qui a changé entre deux versions.',
+  'Combine files, change pages and see what changed between two versions.':
+      'Réunissez des fichiers, modifiez des pages et voyez ce qui a changé entre deux versions.',
   'Word, Excel and PowerPoint': 'Word, Excel et PowerPoint',
   'Make and edit office files on your phone, with no extra apps.': 'Créez et modifiez des fichiers Office sur votre téléphone, sans autre application.',
   'Tap any tool to try it': 'Touchez un outil pour l’essayer',
@@ -82,7 +89,8 @@ const Map<String, String> frSignTour = {
 };
 
 const Map<String, String> deSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Jede Seite behält ihren eigenen Platz: Seite wählen, dann die Unterschrift ziehen oder unten einen Platz antippen.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Jede Seite behält ihren eigenen Platz: Seite wählen, dann die Unterschrift ziehen oder unten einen Platz antippen.',
   'Sign this page': 'Diese Seite unterschreiben',
   'Where on the page': 'Wo auf der Seite',
   'Top-left': 'Oben links',
@@ -99,9 +107,11 @@ const Map<String, String> deSignTour = {
   'Take a quick tour': 'Kurze Tour starten',
   'Get started': 'Los geht’s',
   'Fix photos and sign PDFs': 'Fotos anpassen und PDFs unterschreiben',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Passfotos in der richtigen Größe, kleinere Dateien und Ihre Unterschrift auf jeder Seite.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Passfotos in der richtigen Größe, kleinere Dateien und Ihre Unterschrift auf jeder Seite.',
   'Merge, edit and compare PDFs': 'PDFs zusammenfügen, bearbeiten und vergleichen',
-  'Combine files, change pages and see what changed between two versions.': 'Dateien kombinieren, Seiten ändern und sehen, was sich zwischen zwei Versionen geändert hat.',
+  'Combine files, change pages and see what changed between two versions.':
+      'Dateien kombinieren, Seiten ändern und sehen, was sich zwischen zwei Versionen geändert hat.',
   'Word, Excel and PowerPoint': 'Word, Excel und PowerPoint',
   'Make and edit office files on your phone, with no extra apps.': 'Erstellen und bearbeiten Sie Office-Dateien auf Ihrem Telefon, ohne weitere Apps.',
   'Tap any tool to try it': 'Tippen Sie auf ein Werkzeug, um es auszuprobieren',
@@ -109,7 +119,8 @@ const Map<String, String> deSignTour = {
 };
 
 const Map<String, String> ptSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Cada página mantém o seu lugar: escolha uma página e arraste a assinatura ou toque em um lugar abaixo.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Cada página mantém o seu lugar: escolha uma página e arraste a assinatura ou toque em um lugar abaixo.',
   'Sign this page': 'Assinar esta página',
   'Where on the page': 'Onde na página',
   'Top-left': 'Canto superior esquerdo',
@@ -126,7 +137,8 @@ const Map<String, String> ptSignTour = {
   'Take a quick tour': 'Fazer um tour rápido',
   'Get started': 'Começar',
   'Fix photos and sign PDFs': 'Ajuste fotos e assine PDFs',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Fotos de passaporte no tamanho certo, arquivos menores e a sua assinatura em qualquer página.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Fotos de passaporte no tamanho certo, arquivos menores e a sua assinatura em qualquer página.',
   'Merge, edit and compare PDFs': 'Una, edite e compare PDFs',
   'Combine files, change pages and see what changed between two versions.': 'Combine arquivos, altere páginas e veja o que mudou entre duas versões.',
   'Word, Excel and PowerPoint': 'Word, Excel e PowerPoint',
@@ -136,7 +148,8 @@ const Map<String, String> ptSignTour = {
 };
 
 const Map<String, String> arSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'لكل صفحة مكانها الخاص: اختر صفحة ثم اسحب التوقيع أو المس مكانًا في الأسفل.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'لكل صفحة مكانها الخاص: اختر صفحة ثم اسحب التوقيع أو المس مكانًا في الأسفل.',
   'Sign this page': 'وقّع هذه الصفحة',
   'Where on the page': 'مكان التوقيع في الصفحة',
   'Top-left': 'أعلى اليسار',
@@ -163,7 +176,8 @@ const Map<String, String> arSignTour = {
 };
 
 const Map<String, String> urSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'ہر صفحے کی اپنی جگہ ہوتی ہے: صفحہ منتخب کریں، پھر دستخط کو گھسیٹیں یا نیچے کسی جگہ پر ٹیپ کریں۔',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'ہر صفحے کی اپنی جگہ ہوتی ہے: صفحہ منتخب کریں، پھر دستخط کو گھسیٹیں یا نیچے کسی جگہ پر ٹیپ کریں۔',
   'Sign this page': 'اس صفحے پر دستخط کریں',
   'Where on the page': 'صفحے پر کہاں',
   'Top-left': 'اوپر بائیں',
@@ -180,7 +194,8 @@ const Map<String, String> urSignTour = {
   'Take a quick tour': 'مختصر ٹور لیں',
   'Get started': 'شروع کریں',
   'Fix photos and sign PDFs': 'تصاویر درست کریں اور PDF پر دستخط کریں',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'درست سائز کی پاسپورٹ فوٹو، چھوٹی فائلیں اور کسی بھی صفحے پر آپ کے دستخط۔',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'درست سائز کی پاسپورٹ فوٹو، چھوٹی فائلیں اور کسی بھی صفحے پر آپ کے دستخط۔',
   'Merge, edit and compare PDFs': 'PDF ملائیں، ایڈٹ کریں اور موازنہ کریں',
   'Combine files, change pages and see what changed between two versions.': 'فائلیں جوڑیں، صفحات بدلیں اور دیکھیں کہ دو ورژنز میں کیا بدلا۔',
   'Word, Excel and PowerPoint': 'Word، Excel اور PowerPoint',
@@ -244,7 +259,8 @@ const Map<String, String> jaSignTour = {
 };
 
 const Map<String, String> knSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'ಪ್ರತಿ ಪುಟಕ್ಕೂ ತನ್ನದೇ ಸ್ಥಾನ: ಪುಟ ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ಸಹಿಯನ್ನು ಎಳೆಯಿರಿ ಅಥವಾ ಕೆಳಗಿನ ಸ್ಥಳವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'ಪ್ರತಿ ಪುಟಕ್ಕೂ ತನ್ನದೇ ಸ್ಥಾನ: ಪುಟ ಆಯ್ಕೆಮಾಡಿ, ನಂತರ ಸಹಿಯನ್ನು ಎಳೆಯಿರಿ ಅಥವಾ ಕೆಳಗಿನ ಸ್ಥಳವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ.',
   'Sign this page': 'ಈ ಪುಟಕ್ಕೆ ಸಹಿ ಮಾಡಿ',
   'Where on the page': 'ಪುಟದಲ್ಲಿ ಎಲ್ಲಿ',
   'Top-left': 'ಮೇಲಿನ ಎಡ',
@@ -261,9 +277,11 @@ const Map<String, String> knSignTour = {
   'Take a quick tour': 'ಚಿಕ್ಕ ಪ್ರವಾಸ ಮಾಡಿ',
   'Get started': 'ಪ್ರಾರಂಭಿಸಿ',
   'Fix photos and sign PDFs': 'ಫೋಟೋ ಸರಿಪಡಿಸಿ, PDF ಗೆ ಸಹಿ ಮಾಡಿ',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'ಸರಿಯಾದ ಗಾತ್ರದ ಪಾಸ್‌ಪೋರ್ಟ್ ಫೋಟೋ, ಚಿಕ್ಕ ಫೈಲ್‌ಗಳು ಮತ್ತು ಯಾವುದೇ ಪುಟದಲ್ಲಿ ನಿಮ್ಮ ಸಹಿ.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'ಸರಿಯಾದ ಗಾತ್ರದ ಪಾಸ್‌ಪೋರ್ಟ್ ಫೋಟೋ, ಚಿಕ್ಕ ಫೈಲ್‌ಗಳು ಮತ್ತು ಯಾವುದೇ ಪುಟದಲ್ಲಿ ನಿಮ್ಮ ಸಹಿ.',
   'Merge, edit and compare PDFs': 'PDF ವಿಲೀನ, ಸಂಪಾದನೆ ಮತ್ತು ಹೋಲಿಕೆ',
-  'Combine files, change pages and see what changed between two versions.': 'ಫೈಲ್‌ಗಳನ್ನು ಸೇರಿಸಿ, ಪುಟಗಳನ್ನು ಬದಲಿಸಿ ಮತ್ತು ಎರಡು ಆವೃತ್ತಿಗಳ ನಡುವೆ ಏನು ಬದಲಾಗಿದೆ ಎಂದು ನೋಡಿ.',
+  'Combine files, change pages and see what changed between two versions.':
+      'ಫೈಲ್‌ಗಳನ್ನು ಸೇರಿಸಿ, ಪುಟಗಳನ್ನು ಬದಲಿಸಿ ಮತ್ತು ಎರಡು ಆವೃತ್ತಿಗಳ ನಡುವೆ ಏನು ಬದಲಾಗಿದೆ ಎಂದು ನೋಡಿ.',
   'Word, Excel and PowerPoint': 'Word, Excel ಮತ್ತು PowerPoint',
   'Make and edit office files on your phone, with no extra apps.': 'ಬೇರೆ ಆ್ಯಪ್ ಇಲ್ಲದೆ ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಆಫೀಸ್ ಫೈಲ್‌ಗಳನ್ನು ರಚಿಸಿ ಮತ್ತು ಸಂಪಾದಿಸಿ.',
   'Tap any tool to try it': 'ಪ್ರಯತ್ನಿಸಲು ಯಾವುದೇ ಟೂಲ್ ಅನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ',
@@ -271,7 +289,8 @@ const Map<String, String> knSignTour = {
 };
 
 const Map<String, String> mrSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'प्रत्येक पानाची स्वतःची जागा असते: पान निवडा, मग सही ओढा किंवा खाली एखाद्या जागेवर टॅप करा.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'प्रत्येक पानाची स्वतःची जागा असते: पान निवडा, मग सही ओढा किंवा खाली एखाद्या जागेवर टॅप करा.',
   'Sign this page': 'या पानावर सही करा',
   'Where on the page': 'पानावर कुठे',
   'Top-left': 'वर डावीकडे',
@@ -288,7 +307,8 @@ const Map<String, String> mrSignTour = {
   'Take a quick tour': 'छोटा फेरफटका घ्या',
   'Get started': 'सुरू करा',
   'Fix photos and sign PDFs': 'फोटो नीट करा आणि PDF वर सही करा',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'योग्य आकाराचे पासपोर्ट फोटो, लहान फाइल्स आणि कोणत्याही पानावर तुमची सही.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'योग्य आकाराचे पासपोर्ट फोटो, लहान फाइल्स आणि कोणत्याही पानावर तुमची सही.',
   'Merge, edit and compare PDFs': 'PDF एकत्र करा, एडिट करा आणि तुलना करा',
   'Combine files, change pages and see what changed between two versions.': 'फाइल्स जोडा, पाने बदला आणि दोन आवृत्त्यांमध्ये काय बदलले ते पहा.',
   'Word, Excel and PowerPoint': 'Word, Excel आणि PowerPoint',
@@ -298,7 +318,8 @@ const Map<String, String> mrSignTour = {
 };
 
 const Map<String, String> taSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'ஒவ்வொரு பக்கத்திற்கும் அதன் சொந்த இடம் உண்டு: பக்கத்தைத் தேர்ந்தெடுத்து, கையொப்பத்தை இழுக்கவும் அல்லது கீழே ஓர் இடத்தைத் தட்டவும்.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'ஒவ்வொரு பக்கத்திற்கும் அதன் சொந்த இடம் உண்டு: பக்கத்தைத் தேர்ந்தெடுத்து, கையொப்பத்தை இழுக்கவும் அல்லது கீழே ஓர் இடத்தைத் தட்டவும்.',
   'Sign this page': 'இந்தப் பக்கத்தில் கையொப்பமிடு',
   'Where on the page': 'பக்கத்தில் எங்கே',
   'Top-left': 'மேல் இடது',
@@ -315,9 +336,11 @@ const Map<String, String> taSignTour = {
   'Take a quick tour': 'சிறு சுற்றுலா பாருங்கள்',
   'Get started': 'தொடங்குங்கள்',
   'Fix photos and sign PDFs': 'படங்களைச் சரிசெய்து PDF-ல் கையொப்பமிடுங்கள்',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'சரியான அளவில் பாஸ்போர்ட் புகைப்படங்கள், சிறிய கோப்புகள், எந்தப் பக்கத்திலும் உங்கள் கையொப்பம்.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'சரியான அளவில் பாஸ்போர்ட் புகைப்படங்கள், சிறிய கோப்புகள், எந்தப் பக்கத்திலும் உங்கள் கையொப்பம்.',
   'Merge, edit and compare PDFs': 'PDF-ஐ இணைக்க, திருத்த, ஒப்பிட',
-  'Combine files, change pages and see what changed between two versions.': 'கோப்புகளை இணைத்து, பக்கங்களை மாற்றி, இரு பதிப்புகளுக்கு இடையே என்ன மாறியது என்று பாருங்கள்.',
+  'Combine files, change pages and see what changed between two versions.':
+      'கோப்புகளை இணைத்து, பக்கங்களை மாற்றி, இரு பதிப்புகளுக்கு இடையே என்ன மாறியது என்று பாருங்கள்.',
   'Word, Excel and PowerPoint': 'Word, Excel மற்றும் PowerPoint',
   'Make and edit office files on your phone, with no extra apps.': 'வேறு செயலிகள் இல்லாமல் உங்கள் தொலைபேசியில் அலுவலகக் கோப்புகளை உருவாக்கித் திருத்துங்கள்.',
   'Tap any tool to try it': 'முயற்சிக்க எந்தக் கருவியையும் தட்டுங்கள்',
@@ -325,7 +348,8 @@ const Map<String, String> taSignTour = {
 };
 
 const Map<String, String> teSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'ప్రతి పేజీకి దాని స్వంత స్థానం ఉంటుంది: పేజీని ఎంచుకుని, సంతకాన్ని లాగండి లేదా కింద ఒక స్థానాన్ని నొక్కండి.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'ప్రతి పేజీకి దాని స్వంత స్థానం ఉంటుంది: పేజీని ఎంచుకుని, సంతకాన్ని లాగండి లేదా కింద ఒక స్థానాన్ని నొక్కండి.',
   'Sign this page': 'ఈ పేజీపై సంతకం చేయి',
   'Where on the page': 'పేజీలో ఎక్కడ',
   'Top-left': 'పైన ఎడమ',
@@ -352,7 +376,8 @@ const Map<String, String> teSignTour = {
 };
 
 const Map<String, String> mlSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'ഓരോ പേജിനും സ്വന്തം സ്ഥാനമുണ്ട്: പേജ് തിരഞ്ഞെടുത്ത് ഒപ്പ് വലിച്ചിടുക അല്ലെങ്കിൽ താഴെ ഒരു സ്ഥലത്ത് തൊടുക.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'ഓരോ പേജിനും സ്വന്തം സ്ഥാനമുണ്ട്: പേജ് തിരഞ്ഞെടുത്ത് ഒപ്പ് വലിച്ചിടുക അല്ലെങ്കിൽ താഴെ ഒരു സ്ഥലത്ത് തൊടുക.',
   'Sign this page': 'ഈ പേജിൽ ഒപ്പിടുക',
   'Where on the page': 'പേജിൽ എവിടെ',
   'Top-left': 'മുകളിൽ ഇടത്',
@@ -369,17 +394,20 @@ const Map<String, String> mlSignTour = {
   'Take a quick tour': 'ചെറിയ ടൂർ എടുക്കുക',
   'Get started': 'തുടങ്ങാം',
   'Fix photos and sign PDFs': 'ഫോട്ടോ ശരിയാക്കി PDF-ൽ ഒപ്പിടുക',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'ശരിയായ വലുപ്പത്തിലുള്ള പാസ്പോർട്ട് ഫോട്ടോ, ചെറിയ ഫയലുകൾ, ഏത് പേജിലും നിങ്ങളുടെ ഒപ്പ്.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'ശരിയായ വലുപ്പത്തിലുള്ള പാസ്പോർട്ട് ഫോട്ടോ, ചെറിയ ഫയലുകൾ, ഏത് പേജിലും നിങ്ങളുടെ ഒപ്പ്.',
   'Merge, edit and compare PDFs': 'PDF ലയിപ്പിക്കുക, എഡിറ്റ് ചെയ്യുക, താരതമ്യം ചെയ്യുക',
   'Combine files, change pages and see what changed between two versions.': 'ഫയലുകൾ ചേർക്കുക, പേജുകൾ മാറ്റുക, രണ്ട് പതിപ്പുകൾ തമ്മിൽ എന്ത് മാറിയെന്ന് കാണുക.',
   'Word, Excel and PowerPoint': 'Word, Excel, PowerPoint',
-  'Make and edit office files on your phone, with no extra apps.': 'മറ്റ് ആപ്പുകളില്ലാതെ നിങ്ങളുടെ ഫോണിൽ ഓഫീസ് ഫയലുകൾ ഉണ്ടാക്കുകയും എഡിറ്റ് ചെയ്യുകയും ചെയ്യുക.',
+  'Make and edit office files on your phone, with no extra apps.':
+      'മറ്റ് ആപ്പുകളില്ലാതെ നിങ്ങളുടെ ഫോണിൽ ഓഫീസ് ഫയലുകൾ ഉണ്ടാക്കുകയും എഡിറ്റ് ചെയ്യുകയും ചെയ്യുക.',
   'Tap any tool to try it': 'പരീക്ഷിക്കാൻ ഏതെങ്കിലും ടൂളിൽ തൊടുക',
   'New Word document': 'പുതിയ Word രേഖ',
 };
 
 const Map<String, String> itSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Ogni pagina ha il proprio posto: scegli una pagina, poi trascina la firma o tocca una posizione qui sotto.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Ogni pagina ha il proprio posto: scegli una pagina, poi trascina la firma o tocca una posizione qui sotto.',
   'Sign this page': 'Firma questa pagina',
   'Where on the page': 'Dove nella pagina',
   'Top-left': 'In alto a sinistra',
@@ -396,7 +424,8 @@ const Map<String, String> itSignTour = {
   'Take a quick tour': 'Fai un breve giro',
   'Get started': 'Inizia',
   'Fix photos and sign PDFs': 'Sistema le foto e firma i PDF',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Foto per il passaporto della misura giusta, file più piccoli e la tua firma su qualsiasi pagina.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Foto per il passaporto della misura giusta, file più piccoli e la tua firma su qualsiasi pagina.',
   'Merge, edit and compare PDFs': 'Unisci, modifica e confronta PDF',
   'Combine files, change pages and see what changed between two versions.': 'Unisci file, cambia pagine e scopri cosa è cambiato tra due versioni.',
   'Word, Excel and PowerPoint': 'Word, Excel e PowerPoint',
@@ -406,7 +435,8 @@ const Map<String, String> itSignTour = {
 };
 
 const Map<String, String> nlSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Elke pagina heeft zijn eigen plek: kies een pagina en sleep de handtekening of tik hieronder op een plek.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Elke pagina heeft zijn eigen plek: kies een pagina en sleep de handtekening of tik hieronder op een plek.',
   'Sign this page': 'Deze pagina ondertekenen',
   'Where on the page': 'Waar op de pagina',
   'Top-left': 'Linksboven',
@@ -423,9 +453,11 @@ const Map<String, String> nlSignTour = {
   'Take a quick tour': 'Maak een korte rondleiding',
   'Get started': 'Aan de slag',
   'Fix photos and sign PDFs': 'Foto’s aanpassen en pdf’s ondertekenen',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Pasfoto’s in het juiste formaat, kleinere bestanden en je handtekening op elke pagina.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Pasfoto’s in het juiste formaat, kleinere bestanden en je handtekening op elke pagina.',
   'Merge, edit and compare PDFs': 'Pdf’s samenvoegen, bewerken en vergelijken',
-  'Combine files, change pages and see what changed between two versions.': 'Combineer bestanden, wijzig pagina’s en zie wat er veranderd is tussen twee versies.',
+  'Combine files, change pages and see what changed between two versions.':
+      'Combineer bestanden, wijzig pagina’s en zie wat er veranderd is tussen twee versies.',
   'Word, Excel and PowerPoint': 'Word, Excel en PowerPoint',
   'Make and edit office files on your phone, with no extra apps.': 'Maak en bewerk Office-bestanden op je telefoon, zonder andere apps.',
   'Tap any tool to try it': 'Tik op een tool om het te proberen',
@@ -433,7 +465,8 @@ const Map<String, String> nlSignTour = {
 };
 
 const Map<String, String> plSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Każda strona ma swoje miejsce: wybierz stronę, potem przeciągnij podpis lub dotknij miejsca poniżej.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Każda strona ma swoje miejsce: wybierz stronę, potem przeciągnij podpis lub dotknij miejsca poniżej.',
   'Sign this page': 'Podpisz tę stronę',
   'Where on the page': 'Gdzie na stronie',
   'Top-left': 'U góry po lewej',
@@ -450,7 +483,8 @@ const Map<String, String> plSignTour = {
   'Take a quick tour': 'Zobacz krótki przewodnik',
   'Get started': 'Zaczynamy',
   'Fix photos and sign PDFs': 'Popraw zdjęcia i podpisuj pliki PDF',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Zdjęcia paszportowe w odpowiednim rozmiarze, mniejsze pliki i Twój podpis na dowolnej stronie.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Zdjęcia paszportowe w odpowiednim rozmiarze, mniejsze pliki i Twój podpis na dowolnej stronie.',
   'Merge, edit and compare PDFs': 'Scalaj, edytuj i porównuj pliki PDF',
   'Combine files, change pages and see what changed between two versions.': 'Łącz pliki, zmieniaj strony i sprawdź, co zmieniło się między dwiema wersjami.',
   'Word, Excel and PowerPoint': 'Word, Excel i PowerPoint',
@@ -460,7 +494,8 @@ const Map<String, String> plSignTour = {
 };
 
 const Map<String, String> trSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'Her sayfanın kendi yeri vardır: bir sayfa seçin, sonra imzayı sürükleyin veya aşağıdan bir yere dokunun.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'Her sayfanın kendi yeri vardır: bir sayfa seçin, sonra imzayı sürükleyin veya aşağıdan bir yere dokunun.',
   'Sign this page': 'Bu sayfayı imzala',
   'Where on the page': 'Sayfada nerede',
   'Top-left': 'Sol üst',
@@ -477,9 +512,11 @@ const Map<String, String> trSignTour = {
   'Take a quick tour': 'Kısa bir tura çık',
   'Get started': 'Başla',
   'Fix photos and sign PDFs': 'Fotoğrafları düzenle, PDF’leri imzala',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Doğru boyutta pasaport fotoğrafları, daha küçük dosyalar ve her sayfada imzanız.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Doğru boyutta pasaport fotoğrafları, daha küçük dosyalar ve her sayfada imzanız.',
   'Merge, edit and compare PDFs': 'PDF’leri birleştirin, düzenleyin, karşılaştırın',
-  'Combine files, change pages and see what changed between two versions.': 'Dosyaları birleştirin, sayfaları değiştirin ve iki sürüm arasında neyin değiştiğini görün.',
+  'Combine files, change pages and see what changed between two versions.':
+      'Dosyaları birleştirin, sayfaları değiştirin ve iki sürüm arasında neyin değiştiğini görün.',
   'Word, Excel and PowerPoint': 'Word, Excel ve PowerPoint',
   'Make and edit office files on your phone, with no extra apps.': 'Başka uygulama olmadan telefonunuzda Office dosyaları oluşturun ve düzenleyin.',
   'Tap any tool to try it': 'Denemek için herhangi bir araca dokunun',
@@ -487,7 +524,8 @@ const Map<String, String> trSignTour = {
 };
 
 const Map<String, String> ruSignTour = {
-  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.': 'У каждой страницы своё место: выберите страницу, затем перетащите подпись или коснитесь места ниже.',
+  'Each page keeps its own place: choose a page, then drag the signature or tap a place below.':
+      'У каждой страницы своё место: выберите страницу, затем перетащите подпись или коснитесь места ниже.',
   'Sign this page': 'Подписать эту страницу',
   'Where on the page': 'Где на странице',
   'Top-left': 'Вверху слева',
@@ -504,9 +542,11 @@ const Map<String, String> ruSignTour = {
   'Take a quick tour': 'Пройти краткий тур',
   'Get started': 'Начать',
   'Fix photos and sign PDFs': 'Исправляйте фото и подписывайте PDF',
-  'Passport photos in the right size, smaller files and your signature on any page.': 'Фото на паспорт нужного размера, файлы меньше и ваша подпись на любой странице.',
+  'Passport photos in the right size, smaller files and your signature on any page.':
+      'Фото на паспорт нужного размера, файлы меньше и ваша подпись на любой странице.',
   'Merge, edit and compare PDFs': 'Объединяйте, редактируйте и сравнивайте PDF',
-  'Combine files, change pages and see what changed between two versions.': 'Соединяйте файлы, меняйте страницы и смотрите, что изменилось между двумя версиями.',
+  'Combine files, change pages and see what changed between two versions.':
+      'Соединяйте файлы, меняйте страницы и смотрите, что изменилось между двумя версиями.',
   'Word, Excel and PowerPoint': 'Word, Excel и PowerPoint',
   'Make and edit office files on your phone, with no extra apps.': 'Создавайте и редактируйте файлы Office на телефоне без других приложений.',
   'Tap any tool to try it': 'Коснитесь любого инструмента, чтобы попробовать',

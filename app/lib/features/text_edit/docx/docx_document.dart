@@ -196,7 +196,14 @@ class ParaBlock extends DocBlock {
 }
 
 class TableBlock extends DocBlock {
-  const TableBlock(this.rows);
+  const TableBlock(this.rows, {this.columnWidthsPt = const [], this.indentPt = 0, this.bordered = true});
+
+  /// The widths of the columns and the indent of the table, in points, when the file sets them.
+  final List<double> columnWidthsPt;
+  final double indentPt;
+
+  /// False for a table that only lays out columns: no style and no borders of its own, as a converted PDF has.
+  final bool bordered;
 
   /// Rows of cells, each cell holding blocks.
   final List<List<List<DocBlock>>> rows;
@@ -671,7 +678,22 @@ class DocxDocument {
         for (final tr in c.childElements.where((e) => _is(e, 'tr'))) {
           rows.add([for (final tc in tr.childElements.where((e) => _is(e, 'tc'))) _blocksOf(tc, indexOf, counters)]);
         }
-        out.add(TableBlock(rows));
+        final grid = _child(c, 'tblGrid');
+        final widths = [
+          if (grid != null)
+            for (final g in grid.childElements.where((e) => _is(e, 'gridCol'))) (double.tryParse(_attr(g, 'w')) ?? 0) / 20,
+        ];
+        final pr = _child(c, 'tblPr');
+        final ind = pr == null ? null : _child(pr, 'tblInd');
+        final cellCount = rows.fold<int>(0, (m, r) => r.length > m ? r.length : m);
+        out.add(
+          TableBlock(
+            rows,
+            columnWidthsPt: widths.length == cellCount && widths.every((w) => w > 0) ? widths : const [],
+            indentPt: ind == null ? 0 : (double.tryParse(_attr(ind, 'w')) ?? 0) / 20,
+            bordered: pr == null || _child(pr, 'tblStyle') != null || _child(pr, 'tblBorders') != null || c.descendantElements.any((e) => _is(e, 'tcBorders')),
+          ),
+        );
       } else if (_is(c, 'sdt')) {
         for (final content in c.childElements.where((e) => _is(e, 'sdtContent'))) {
           out.addAll(_blocksOf(content, indexOf, counters));

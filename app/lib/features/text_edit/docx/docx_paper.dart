@@ -15,7 +15,7 @@ import 'docx_edit_cubit.dart';
 /// Word's single line spacing is about this many times the size of the letters.
 const docxLineNatural = 1.22;
 
-const _headingSizes = {0: 26.0, 1: 20.0, 2: 16.0, 3: 14.0};
+const docxHeadingSizes = {0: 26.0, 1: 20.0, 2: 16.0, 3: 14.0};
 
 /// A character that sits in front of the text of the paragraph being typed in, so Backspace at the start can be told from nothing happening.
 const _sentinel = '\u200B';
@@ -33,7 +33,7 @@ String? docxPreviewFamily(String? font) {
 
 /// The look of one stretch of text of paragraph [b] when one point is [k] pixels.
 TextStyle docxSpanStyle(ParaBlock b, RunSpan? span, double k) {
-  final size = span?.sizePt ?? (_headingSizes[b.headingLevel] ?? 11.0);
+  final size = span?.sizePt ?? (docxHeadingSizes[b.headingLevel] ?? 11.0);
   final bold = (span?.bold ?? false) || (b.headingLevel != null && span?.sizePt == null);
   return TextStyle(
     fontSize: size * k,
@@ -620,9 +620,12 @@ class DocxPaperState extends State<DocxPaper> {
             KeyedSubtree(
               key: top ? _tableKeys.putIfAbsent(i, GlobalKey.new) : null,
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 4 * k),
+                padding: EdgeInsetsDirectional.only(top: b.bordered ? 4 * k : 0, bottom: b.bordered ? 4 * k : 0, start: b.indentPt * k),
                 child: Table(
-                  border: TableBorder.all(color: const Color(0xFF7F7F7F), width: math.max(0.5, 0.5 * k)),
+                  columnWidths: b.columnWidthsPt.isEmpty
+                      ? null
+                      : {for (var i = 0; i < b.columnWidthsPt.length; i++) i: FixedColumnWidth(b.columnWidthsPt[i] * k)},
+                  border: b.bordered ? TableBorder.all(color: const Color(0xFF7F7F7F), width: math.max(0.5, 0.5 * k)) : null,
                   defaultVerticalAlignment: TableCellVerticalAlignment.top,
                   children: [
                     for (final row in b.rows)
@@ -631,7 +634,7 @@ class DocxPaperState extends State<DocxPaper> {
                           for (var c = 0; c < columns; c++)
                             c < row.length
                                 ? Padding(
-                                    padding: EdgeInsets.symmetric(horizontal: 5.4 * k),
+                                    padding: EdgeInsets.symmetric(horizontal: b.bordered ? 5.4 * k : 0),
                                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _blocks(row[c], ranges)),
                                   )
                                 : const SizedBox.shrink(),

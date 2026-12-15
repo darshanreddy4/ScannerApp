@@ -18,14 +18,13 @@ const _kinds = <(CondKind, String)>[
 ];
 
 /// Asks which cells to highlight and how. The rule that comes back still has to be given the range it applies to.
-Future<CondRule?> askHighlight(BuildContext context) =>
-    showModalBottomSheet<CondRule>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => const _HighlightSheet(),
-    );
+Future<CondRule?> askHighlight(BuildContext context) => showModalBottomSheet<CondRule>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => const _HighlightSheet(),
+);
 
 class _HighlightSheet extends StatefulWidget {
   const _HighlightSheet();
@@ -49,8 +48,7 @@ class _HighlightSheetState extends State<_HighlightSheet> {
   }
 
   bool get _ready {
-    if (_kind == CondKind.between)
-      return _a.text.trim().isNotEmpty && _b.text.trim().isNotEmpty;
+    if (_kind == CondKind.between) return _a.text.trim().isNotEmpty && _b.text.trim().isNotEmpty;
     if (_kind == CondKind.duplicates || _kind == CondKind.scale) return true;
     return _a.text.trim().isNotEmpty;
   }
@@ -79,10 +77,7 @@ class _HighlightSheetState extends State<_HighlightSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Highlight the selected cells',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                  ),
+                  const Text('Highlight the selected cells', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -104,18 +99,9 @@ class _HighlightSheetState extends State<_HighlightSheet> {
                       controller: _a,
                       autofocus: true,
                       onChanged: (_) => setState(() {}),
-                      keyboardType: _kind == CondKind.textContains
-                          ? TextInputType.text
-                          : const TextInputType.numberWithOptions(
-                              decimal: true,
-                              signed: true,
-                            ),
+                      keyboardType: _kind == CondKind.textContains ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true, signed: true),
                       decoration: InputDecoration(
-                        labelText: tr(
-                          _kind == CondKind.textContains
-                              ? 'Text to look for'
-                              : (_kind == CondKind.between ? 'From' : 'Value'),
-                        ),
+                        labelText: tr(_kind == CondKind.textContains ? 'Text to look for' : (_kind == CondKind.between ? 'From' : 'Value')),
                         isDense: true,
                       ),
                     ),
@@ -126,21 +112,12 @@ class _HighlightSheetState extends State<_HighlightSheet> {
                       key: const ValueKey('cond_b'),
                       controller: _b,
                       onChanged: (_) => setState(() {}),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: tr('To'),
-                        isDense: true,
-                      ),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                      decoration: InputDecoration(labelText: tr('To'), isDense: true),
                     ),
                   ],
                   const SizedBox(height: 14),
-                  const Text(
-                    'Look',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                  const Text('Look', style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   if (_kind == CondKind.scale)
                     Wrap(
@@ -168,20 +145,12 @@ class _HighlightSheetState extends State<_HighlightSheet> {
                             label: Text(
                               condLooks[i].$1,
                               style: TextStyle(
-                                color: Color(
-                                  condLooks[i].$2.fontColor ?? 0xFF000000,
-                                ),
-                                fontWeight: condLooks[i].$2.bold
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                                color: Color(condLooks[i].$2.fontColor ?? 0xFF000000),
+                                fontWeight: condLooks[i].$2.bold ? FontWeight.w700 : FontWeight.w500,
                               ),
                             ),
-                            backgroundColor: condLooks[i].$2.fill == null
-                                ? null
-                                : Color(condLooks[i].$2.fill!),
-                            selectedColor: condLooks[i].$2.fill == null
-                                ? null
-                                : Color(condLooks[i].$2.fill!),
+                            backgroundColor: condLooks[i].$2.fill == null ? null : Color(condLooks[i].$2.fill!),
+                            selectedColor: condLooks[i].$2.fill == null ? null : Color(condLooks[i].$2.fill!),
                             selected: _look == i,
                             onSelected: (_) => setState(() => _look = i),
                           ),
@@ -196,18 +165,13 @@ class _HighlightSheetState extends State<_HighlightSheet> {
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
+                  child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
                     key: const ValueKey('cond_apply'),
-                    onPressed: _ready
-                        ? () => Navigator.pop(context, _rule())
-                        : null,
+                    onPressed: _ready ? () => Navigator.pop(context, _rule()) : null,
                     child: const Text('Apply'),
                   ),
                 ),

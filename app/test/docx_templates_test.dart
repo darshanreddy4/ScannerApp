@@ -65,11 +65,16 @@ Uint8List bareDocx(List<String> texts) {
     ..addFile(
       ArchiveFile.bytes(
         'word/_rels/document.xml.rels',
-        utf8.encode('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'),
+        utf8.encode(
+          '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>',
+        ),
       ),
     )
     ..addFile(
-      ArchiveFile.bytes('word/document.xml', utf8.encode('<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="$_w"><w:body>$body</w:body></w:document>')),
+      ArchiveFile.bytes(
+        'word/document.xml',
+        utf8.encode('<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="$_w"><w:body>$body</w:body></w:document>'),
+      ),
     );
   return Uint8List.fromList(ZipEncoder().encode(archive));
 }
@@ -196,7 +201,10 @@ void main() {
       d.setList(0, DocList.number);
       final doc = XmlDocument.parse(part(d.save(), 'word/document.xml'));
       final pPr = doc.findAllElements('pPr', namespaceUri: _w).first;
-      expect(pPr.childElements.map((e) => e.name.local).toList(), ['numPr', 'jc'], reason: 'a list takes the heading look away; style comes first when present');
+      expect(pPr.childElements.map((e) => e.name.local).toList(), [
+        'numPr',
+        'jc',
+      ], reason: 'a list takes the heading look away; style comes first when present');
       d.setStyle(0, DocStyle.heading1);
       final again = XmlDocument.parse(part(d.save(), 'word/document.xml')).findAllElements('pPr', namespaceUri: _w).first;
       expect(again.childElements.map((e) => e.name.local).toList(), ['pStyle', 'jc']);
@@ -259,7 +267,11 @@ void main() {
             builder: (context, _) => Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () => startNewDocument(context, tempDir: () async => dir, store: DocTemplateStore(dir: () async => Directory(p.join(dir.path, 'mine')))),
+                  onPressed: () => startNewDocument(
+                    context,
+                    tempDir: () async => dir,
+                    store: DocTemplateStore(dir: () async => Directory(p.join(dir.path, 'mine'))),
+                  ),
                   child: const Text('start'),
                 ),
               ),

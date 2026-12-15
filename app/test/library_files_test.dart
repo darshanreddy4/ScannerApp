@@ -94,14 +94,18 @@ void main() {
         path,
         version: 8,
         onCreate: (db, _) async {
-          await db.execute('CREATE TABLE folders(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, favorite INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, icon TEXT, color INTEGER)');
+          await db.execute(
+            'CREATE TABLE folders(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL, favorite INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, icon TEXT, color INTEGER)',
+          );
           await db.execute(
             'CREATE TABLE documents(id TEXT PRIMARY KEY, title TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, folder_id TEXT, favorite INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, tags TEXT, expires_at INTEGER)',
           );
           await db.execute(
             'CREATE TABLE pages(id TEXT PRIMARY KEY, document_id TEXT NOT NULL, position INTEGER NOT NULL, image_path TEXT NOT NULL, raw_path TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, cropped_path TEXT, quad TEXT, filter TEXT, brightness REAL, contrast REAL, raw_width INTEGER, raw_height INTEGER)',
           );
-          await db.execute('CREATE TABLE page_text(document_id TEXT NOT NULL, position INTEGER NOT NULL, script TEXT NOT NULL, markdown TEXT NOT NULL, plain TEXT NOT NULL, edited INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (document_id, position))');
+          await db.execute(
+            'CREATE TABLE page_text(document_id TEXT NOT NULL, position INTEGER NOT NULL, script TEXT NOT NULL, markdown TEXT NOT NULL, plain TEXT NOT NULL, edited INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (document_id, position))',
+          );
           await db.insert('documents', {'id': 'old', 'title': 'Old scan', 'created_at': 1, 'updated_at': 1});
         },
       );
@@ -185,7 +189,10 @@ void main() {
 
     test('the pages of a scan are staged as pictures named after it', () async {
       final f = make('p.jpg', 'page');
-      final scan = (await repo.saveDocument(title: 'Receipt', pages: [NewPage(imagePath: f.path, rawPath: f.path, width: 1, height: 1)])).valueOrNull!;
+      final scan = (await repo.saveDocument(
+        title: 'Receipt',
+        pages: [NewPage(imagePath: f.path, rawPath: f.path, width: 1, height: 1)],
+      )).valueOrNull!;
       final out = await library.stagePages(scan);
       expect(out.map(p.basename), ['Receipt.jpg']);
       expect(File(out.single).readAsStringSync(), 'page');

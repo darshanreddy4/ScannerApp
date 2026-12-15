@@ -531,7 +531,8 @@ class SheetCubit extends Cubit<SheetState> {
   void updateSeries(SheetChart chart, int index, ChartSeries Function(ChartSeries) change) => _run(() => editor.updateSeries(sheet, chart, index, change));
 
   /// Puts a chart at another place or size on the sheet, in cells.
-  void moveChart(SheetChart chart, {int? col, int? row, int? cols, int? rows}) => _run(() => editor.moveChart(sheet, chart, col: col, row: row, cols: cols, rows: rows));
+  void moveChart(SheetChart chart, {int? col, int? row, int? cols, int? rows}) =>
+      _run(() => editor.moveChart(sheet, chart, col: col, row: row, cols: cols, rows: rows));
 
   void removeChart(SheetChart chart) => _run(() => editor.removeChart(sheet, chart), notice: 'Chart removed');
 

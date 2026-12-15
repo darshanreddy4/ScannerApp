@@ -56,13 +56,13 @@ class PdfPageEditInfo {
 }
 
 /// Finds the lines of text of every page. Pure Dart, so it can run in an isolate.
-List<PdfPageEditInfo> analyzePdfForEditing(Uint8List bytes, {int maxPages = 400}) {
+List<PdfPageEditInfo> analyzePdfForEditing(Uint8List bytes, {int maxPages = 400, double gapFactor = 1.5}) {
   final file = PdfReader(readPdfDocument(bytes));
   final out = <PdfPageEditInfo>[];
   for (final page in file.pages().take(maxPages)) {
     try {
       final read = interpretPage(file, page);
-      final lines = buildLines(read);
+      final lines = buildLines(read, gapFactor: gapFactor);
       final geo = read.geometry;
       final widthPt = (geo.rotation == 90 || geo.rotation == 270) ? geo.h : geo.w;
       out.add(PdfPageEditInfo(aspect: geo.aspect, widthPt: widthPt, lines: [for (final l in lines) l.line], editable: _hasDecodableContent(file, page)));
@@ -93,8 +93,9 @@ class _Built {
 
 double _vScale(PdfMatrix m) => math.sqrt(m[2] * m[2] + m[3] * m[3]);
 
-/// Groups the letters of a page into lines. Text in a different direction, a far gap or a new baseline starts a new line.
-List<_Built> buildLines(PageInterpretation read) {
+/// Groups the letters of a page into lines. Text in a different direction, a gap wider than [gapFactor] times the letter size or a new baseline
+/// starts a new line.
+List<_Built> buildLines(PageInterpretation read, {double gapFactor = 1.5}) {
   final out = <_Built>[];
   final groups = <List<int>>[];
   List<int>? cur;
@@ -113,7 +114,7 @@ List<_Built> buildLines(PageInterpretation read) {
       final along = dx * ca + dy * sa;
       final across = -dx * sa + dy * ca;
       final advance = p.width / 1000 * p.fontSize * math.sqrt(pm[0] * pm[0] + pm[1] * pm[1]) * p.th;
-      same = (angleP - angleG).abs() < 0.05 && across.abs() <= 0.5 * fs && along >= -0.5 * fs && along - advance <= 1.5 * fs;
+      same = (angleP - angleG).abs() < 0.05 && across.abs() <= 0.5 * fs && along >= -0.5 * fs && along - advance <= gapFactor * fs;
     }
     if (!same) {
       cur = [];
@@ -240,7 +241,16 @@ const markKinds = ['highlight', 'cover', 'box', 'line'];
 /// A drawing on a page: a highlight (colour shows through the text), a cover-up (solid colour that hides what is under it), a box outline or a line.
 /// Corners are shares of the shown page from the top left; a line runs from ([x0], [y0]) to ([x1], [y1]).
 class AddedMark {
-  const AddedMark({required this.page, required this.kind, required this.x0, required this.y0, required this.x1, required this.y1, this.rgb = 0xFFEB3B, this.widthPt = 2});
+  const AddedMark({
+    required this.page,
+    required this.kind,
+    required this.x0,
+    required this.y0,
+    required this.x1,
+    required this.y1,
+    this.rgb = 0xFFEB3B,
+    this.widthPt = 2,
+  });
   final int page;
   final String kind;
   final double x0;
@@ -267,7 +277,8 @@ class AddedPicture {
   /// Width divided by height of the picture.
   final double aspect;
 
-  AddedPicture copyWith({double? x, double? y, double? w}) => AddedPicture(page: page, x: x ?? this.x, y: y ?? this.y, w: w ?? this.w, bytes: bytes, aspect: aspect);
+  AddedPicture copyWith({double? x, double? y, double? w}) =>
+      AddedPicture(page: page, x: x ?? this.x, y: y ?? this.y, w: w ?? this.w, bytes: bytes, aspect: aspect);
 }
 
 const _cp1252Specials = {
@@ -332,7 +343,12 @@ Uint8List applyPdfEdits(Uint8List bytes, PdfEditPlan plan) {
 
   PdfStream stream(Uint8List data) => PdfStream(PdfDict({'Filter': const PdfName('FlateDecode')}), Uint8List.fromList(zlib.encode(data)));
 
-  final editPages = {for (final e in plan.edits) e.page, for (final a in plan.additions) a.page, for (final m in plan.marks) m.page, for (final pic in plan.pictures) pic.page};
+  final editPages = {
+    for (final e in plan.edits) e.page,
+    for (final a in plan.additions) a.page,
+    for (final m in plan.marks) m.page,
+    for (final pic in plan.pictures) pic.page,
+  };
   for (final pageNo in editPages) {
     if (pageNo < 0 || pageNo >= pages.length) continue;
     final info = pages[pageNo];

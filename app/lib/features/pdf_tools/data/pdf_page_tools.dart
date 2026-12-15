@@ -115,6 +115,21 @@ class RawPicture {
   return (pictures: out, skipped: skipped);
 }
 
+/// The picture an image object of a page holds, or null when it is a mask or in a form that cannot be rebuilt.
+RawPicture? rebuildPlacedPicture(PdfReader file, PdfObj raw) {
+  final obj = file.res(raw);
+  if (obj is! PdfStream) return null;
+  final w = file.number(obj.dict['Width'])?.round() ?? 0, h = file.number(obj.dict['Height'])?.round() ?? 0;
+  if (w <= 0 || h <= 0) return null;
+  final mask = file.res(obj.dict['ImageMask']);
+  if (mask is PdfBool && mask.value) return null;
+  try {
+    return _rebuild(file, obj, raw, w, h, 1);
+  } catch (_) {
+    return null;
+  }
+}
+
 List<String> _filterNames(PdfReader f, PdfDict d) => switch (f.res(d['Filter'])) {
   PdfName(:final name) => [name],
   PdfArray(:final items) => [

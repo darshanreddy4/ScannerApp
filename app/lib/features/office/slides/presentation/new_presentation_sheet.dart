@@ -65,7 +65,11 @@ class _Swatch extends StatelessWidget {
     return Container(
       width: 44,
       height: 32,
-      decoration: BoxDecoration(color: c(theme.background), borderRadius: BorderRadius.circular(6), border: Border.all(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: c(theme.background),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
@@ -91,7 +95,11 @@ class _NewPresentationSheetState extends State<_NewPresentationSheet> {
 
   Future<void> _remove(File file) async {
     final name = p.basenameWithoutExtension(file.path);
-    final ok = await confirmDestructive(context, title: 'Delete template?', message: '"$name" is removed from My templates. Presentations made from it are kept.');
+    final ok = await confirmDestructive(
+      context,
+      title: 'Delete template?',
+      message: '"$name" is removed from My templates. Presentations made from it are kept.',
+    );
     if (!ok || !mounted) return;
     await widget.store.delete(file);
     if (mounted) setState(() => _mine = widget.store.list());
@@ -115,8 +123,14 @@ class _NewPresentationSheetState extends State<_NewPresentationSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final study = [for (final d in deckPresets) if (d.group == 'study') d];
-    final work = [for (final d in deckPresets) if (d.group == 'work') d];
+    final study = [
+      for (final d in deckPresets)
+        if (d.group == 'study') d,
+    ];
+    final work = [
+      for (final d in deckPresets)
+        if (d.group == 'work') d,
+    ];
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
@@ -154,11 +168,7 @@ class _NewPresentationSheetState extends State<_NewPresentationSheet> {
                           key: ValueKey('mine-${p.basenameWithoutExtension(f.path)}'),
                           leading: const Icon(AppIcons.slides, color: AppColors.primary),
                           title: Text(p.basenameWithoutExtension(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          trailing: IconButton(
-                            tooltip: tr('Delete'),
-                            icon: const Icon(AppIcons.delete, size: 20),
-                            onPressed: () => _remove(f),
-                          ),
+                          trailing: IconButton(tooltip: tr('Delete'), icon: const Icon(AppIcons.delete, size: 20), onPressed: () => _remove(f)),
                           onTap: () => Navigator.pop(context, _DeckPick(mine: f)),
                         ),
                     ],

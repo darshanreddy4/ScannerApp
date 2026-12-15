@@ -204,7 +204,9 @@ class PdfEditCubit extends Cubit<PdfEditState> {
 
   /// Draws a highlight, cover-up, box or line. Too small a drawing (a tap) is ignored.
   void addMark(AddedMark mark) {
-    final small = mark.kind == 'line' ? (mark.x1 - mark.x0).abs() + (mark.y1 - mark.y0).abs() < 0.01 : (mark.x1 - mark.x0).abs() < 0.01 || (mark.y1 - mark.y0).abs() < 0.005;
+    final small = mark.kind == 'line'
+        ? (mark.x1 - mark.x0).abs() + (mark.y1 - mark.y0).abs() < 0.01
+        : (mark.x1 - mark.x0).abs() < 0.01 || (mark.y1 - mark.y0).abs() < 0.005;
     if (small) return;
     _set(state.edits.copyWith(marks: [...state.edits.marks, mark]));
   }
@@ -252,7 +254,17 @@ class PdfEditCubit extends Cubit<PdfEditState> {
   void moveAdded(int index, double x, double y) {
     final a = state.edits.added[index];
     final next = [...state.edits.added]
-      ..[index] = AddedText(page: a.page, x: x.clamp(0.0, 0.97), y: y.clamp(0.02, 0.99), text: a.text, sizePt: a.sizePt, rgb: a.rgb, bold: a.bold, italic: a.italic, family: a.family);
+      ..[index] = AddedText(
+        page: a.page,
+        x: x.clamp(0.0, 0.97),
+        y: y.clamp(0.02, 0.99),
+        text: a.text,
+        sizePt: a.sizePt,
+        rgb: a.rgb,
+        bold: a.bold,
+        italic: a.italic,
+        family: a.family,
+      );
     _set(state.edits.copyWith(added: next));
   }
 

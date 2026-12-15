@@ -643,7 +643,8 @@ class SheetEditor {
       // Mixing kinds and the second scale only make sense for upright columns, lines and areas.
       final mix = kind == ChartKind.column || kind == ChartKind.line || kind == ChartKind.area;
       next.series = [
-        for (final s in next.series) s.copyWith(kind: mix && s.kind != kind ? s.kind : null, secondary: mix && s.secondary, trend: kind.isPie ? TrendKind.none : s.trend),
+        for (final s in next.series)
+          s.copyWith(kind: mix && s.kind != kind ? s.kind : null, secondary: mix && s.secondary, trend: kind.isPie ? TrendKind.none : s.trend),
       ];
     }
     if (title != null) next.title = title.trim();

@@ -202,7 +202,8 @@ void _writeCharts(Workbook wb, Map<String, Uint8List> files, XmlDocument Functio
     root.children.add(XmlElement(XmlName('Override'), [XmlAttribute(XmlName('PartName'), '/$part'), XmlAttribute(XmlName('ContentType'), type)]));
   }
 
-  void dropOverride(String part) => contentTypes().rootElement.children.removeWhere((c) => c is XmlElement && c.name.local == 'Override' && c.getAttribute('PartName') == '/$part');
+  void dropOverride(String part) =>
+      contentTypes().rootElement.children.removeWhere((c) => c is XmlElement && c.name.local == 'Override' && c.getAttribute('PartName') == '/$part');
 
   String free(String dir, String stem, String ext) {
     var i = 1;
@@ -222,7 +223,9 @@ void _writeCharts(Workbook wb, Map<String, Uint8List> files, XmlDocument Functio
 
   XmlDocument relsOf(String part) {
     final path = relsPathOf(part);
-    return files.containsKey(path) ? parse(path) : XmlDocument.parse('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="$_pkgRelNs"/>');
+    return files.containsKey(path)
+        ? parse(path)
+        : XmlDocument.parse('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="$_pkgRelNs"/>');
   }
 
   void putRels(String part, XmlDocument rels) {

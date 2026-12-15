@@ -58,7 +58,8 @@ const Map<String, String> deRedactColor = {
   'Use this colour': 'Diese Farbe verwenden',
   'Tap the page where the colour is.': 'Tippe auf die Stelle der Seite mit der Farbe.',
   'Remove this box?': 'Dieses Feld entfernen?',
-  'Drag on a page over what to hide. Tap a box to remove it.': 'Ziehe auf der Seite über das, was verborgen werden soll. Tippe auf ein Feld, um es zu entfernen.',
+  'Drag on a page over what to hide. Tap a box to remove it.':
+      'Ziehe auf der Seite über das, was verborgen werden soll. Tippe auf ein Feld, um es zu entfernen.',
   'Draw over names, numbers or anything private. The areas are painted over before the new PDF is made, so the text under them is not in the file at all and cannot be copied out. Black is the default; you can pick any colour, or copy one from the page. The pages become pictures, so no text on them can be selected. Your original file is not changed.':
       'Ziehe über Namen, Nummern oder alles Private. Die Bereiche werden übermalt, bevor die neue PDF entsteht, daher ist der Text darunter gar nicht in der Datei und lässt sich nicht herauskopieren. Standard ist Schwarz; du kannst jede Farbe wählen oder eine von der Seite übernehmen. Die Seiten werden zu Bildern, daher lässt sich darauf kein Text markieren. Deine Originaldatei bleibt unverändert.',
   'The hidden areas are covered in the file and what was under them is gone. Share this copy, not the original.':
@@ -125,8 +126,7 @@ const Map<String, String> zhRedactColor = {
   'Drag on a page over what to hide. Tap a box to remove it.': '在页面上拖过要隐藏的内容。点按方框可将其删除。',
   'Draw over names, numbers or anything private. The areas are painted over before the new PDF is made, so the text under them is not in the file at all and cannot be copied out. Black is the default; you can pick any colour, or copy one from the page. The pages become pictures, so no text on them can be selected. Your original file is not changed.':
       '在姓名、号码或任何隐私内容上拖动。生成新 PDF 之前这些区域会被涂上颜色，所以下面的文字根本不在文件里，也无法被复制。默认是黑色；你可以选择任意颜色，或从页面上取色。页面会变成图片，因此其中的文字无法选中。原文件不会改变。',
-  'The hidden areas are covered in the file and what was under them is gone. Share this copy, not the original.':
-      '隐藏的区域在文件中已被覆盖，下面的内容已不复存在。请分享这份副本，而不是原件。',
+  'The hidden areas are covered in the file and what was under them is gone. Share this copy, not the original.': '隐藏的区域在文件中已被覆盖，下面的内容已不复存在。请分享这份副本，而不是原件。',
 };
 
 const Map<String, String> jaRedactColor = {

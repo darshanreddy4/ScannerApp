@@ -220,7 +220,9 @@ class _SlidesViewState extends State<_SlidesView> {
                   FilledButton.icon(
                     key: const ValueKey('slide_library'),
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                    onPressed: format == SlideExportFormat.images ? null : () => Navigator.pop(context, (format: format, share: false, template: false, library: true)),
+                    onPressed: format == SlideExportFormat.images
+                        ? null
+                        : () => Navigator.pop(context, (format: format, share: false, template: false, library: true)),
                     icon: const Icon(AppIcons.library, size: 18),
                     label: const Text('Save in Doculoom'),
                   ),
@@ -241,7 +243,9 @@ class _SlidesViewState extends State<_SlidesView> {
                         child: OutlinedButton.icon(
                           key: const ValueKey('slide_save'),
                           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
-                          onPressed: format == SlideExportFormat.images ? null : () => Navigator.pop(context, (format: format, share: false, template: false, library: false)),
+                          onPressed: format == SlideExportFormat.images
+                              ? null
+                              : () => Navigator.pop(context, (format: format, share: false, template: false, library: false)),
                           icon: const Icon(AppIcons.storage, size: 18),
                           label: const Text('Save to Files'),
                         ),
@@ -280,13 +284,7 @@ class _SlidesViewState extends State<_SlidesView> {
     final sameKind = choice.format == SlideExportFormat.pptx;
     final id = choice.format == SlideExportFormat.images
         ? null
-        : await saveToLibrary(
-            context,
-            path: paths.first,
-            title: cubit.name,
-            existingId: sameKind ? _libraryId : null,
-            announce: choice.library,
-          );
+        : await saveToLibrary(context, path: paths.first, title: cubit.name, existingId: sameKind ? _libraryId : null, announce: choice.library);
     if (sameKind) _libraryId = id ?? _libraryId;
     if (!mounted) return;
     if (choice.library) {
@@ -680,7 +678,10 @@ class _CropSheetState extends State<_CropSheet> {
                   Expanded(
                     child: Slider(key: ValueKey('crop_${_edges[i].toLowerCase()}'), value: crop[i], max: 0.9, onChanged: (v) => _set(i, v)),
                   ),
-                  SizedBox(width: 40, child: Text('${(crop[i] * 100).round()}%', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12))),
+                  SizedBox(
+                    width: 40,
+                    child: Text('${(crop[i] * 100).round()}%', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12)),
+                  ),
                 ],
               ),
             const Text('Shape', style: TextStyle(fontSize: 13)),
@@ -689,7 +690,12 @@ class _CropSheetState extends State<_CropSheet> {
               spacing: 8,
               children: [
                 for (final g in const [('rect', 'Rectangle'), ('roundRect', 'Rounded'), ('ellipse', 'Oval')])
-                  ChoiceChip(key: ValueKey('crop_shape_${g.$1}'), label: Text(g.$2), selected: geometry == g.$1, onSelected: (_) => setState(() => geometry = g.$1)),
+                  ChoiceChip(
+                    key: ValueKey('crop_shape_${g.$1}'),
+                    label: Text(g.$2),
+                    selected: geometry == g.$1,
+                    onSelected: (_) => setState(() => geometry = g.$1),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -707,7 +713,11 @@ class _CropSheetState extends State<_CropSheet> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(key: const ValueKey('crop_apply'), onPressed: () => Navigator.pop(context, (crop: crop, geometry: geometry)), child: const Text('Apply')),
+                  child: FilledButton(
+                    key: const ValueKey('crop_apply'),
+                    onPressed: () => Navigator.pop(context, (crop: crop, geometry: geometry)),
+                    child: const Text('Apply'),
+                  ),
                 ),
               ],
             ),
@@ -729,7 +739,12 @@ class _CropPreview extends CustomPainter {
     final rect = Offset.zero & size;
     if (oval) canvas.clipPath(Path()..addOval(rect));
     final iw = image.width.toDouble(), ih = image.height.toDouble();
-    canvas.drawImageRect(image, Rect.fromLTRB(iw * crop[0], ih * crop[1], iw * (1 - crop[2]), ih * (1 - crop[3])), rect, Paint()..filterQuality = FilterQuality.medium);
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTRB(iw * crop[0], ih * crop[1], iw * (1 - crop[2]), ih * (1 - crop[3])),
+      rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
   }
 
   @override
@@ -904,10 +919,16 @@ class _SlideShowPageState extends State<SlideShowPage> {
       case 'push':
         // The new slide comes in from one side while the old one leaves by the other.
         final begin = Offset(incoming ? sign : -sign, 0);
-        return SlideTransition(position: Tween(begin: begin, end: Offset.zero).animate(animation), child: child);
+        return SlideTransition(
+          position: Tween(begin: begin, end: Offset.zero).animate(animation),
+          child: child,
+        );
       case 'cover':
         if (!incoming) return child;
-        return SlideTransition(position: Tween(begin: Offset(sign, 0), end: Offset.zero).animate(animation), child: child);
+        return SlideTransition(
+          position: Tween(begin: Offset(sign, 0), end: Offset.zero).animate(animation),
+          child: child,
+        );
       case 'wipe':
         if (!incoming) return child;
         return ClipRect(
@@ -944,10 +965,8 @@ class _SlideShowPageState extends State<SlideShowPage> {
             child: SizedBox.expand(
               child: AnimatedSwitcher(
                 duration: Duration(milliseconds: kind == 'none' ? 0 : 450),
-                transitionBuilder: (child, animation) => AnimatedBuilder(
-                  animation: animation,
-                  builder: (context, _) => _transitionFor(kind, child, animation, child.key == ValueKey(_index)),
-                ),
+                transitionBuilder: (child, animation) =>
+                    AnimatedBuilder(animation: animation, builder: (context, _) => _transitionFor(kind, child, animation, child.key == ValueKey(_index))),
                 child: Center(
                   key: ValueKey(_index),
                   child: SlideCanvas(

@@ -135,7 +135,10 @@ class _ChartSheetState extends State<_ChartSheet> {
             if (widget.existing?.fromFile == true)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
-                child: Text('This chart came from the file. Changing it resets its colours and styling.', style: TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+                child: Text(
+                  'This chart came from the file. Changing it resets its colours and styling.',
+                  style: TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                ),
               ),
             const SizedBox(height: 12),
             Row(
@@ -146,7 +149,12 @@ class _ChartSheetState extends State<_ChartSheet> {
                 FilledButton(
                   key: const ValueKey('chart_apply'),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                  onPressed: () => Navigator.pop<ChartChoice>(context, (kind: _kind, title: _title.text.trim(), stacked: canStack && _stacked, percent: canStack && _stacked && _percent)),
+                  onPressed: () => Navigator.pop<ChartChoice>(context, (
+                    kind: _kind,
+                    title: _title.text.trim(),
+                    stacked: canStack && _stacked,
+                    percent: canStack && _stacked && _percent,
+                  )),
                   child: Text(editing ? 'Apply' : 'Add chart'),
                 ),
               ],
@@ -235,7 +243,10 @@ class _ChartsSheet extends StatelessWidget {
                       final chart = charts[i];
                       return DecoratedBox(
                         key: ValueKey('chart_card_$i'),
-                        decoration: BoxDecoration(border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.border),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -248,7 +259,11 @@ class _ChartsSheet extends StatelessWidget {
                                       color: AppColors.primarySoft,
                                       alignment: Alignment.center,
                                       padding: const EdgeInsets.all(12),
-                                      child: const Text('This chart is kept in the file as it is. The app cannot show or change this kind of chart.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
+                                      child: const Text(
+                                        'This chart is kept in the file as it is. The app cannot show or change this kind of chart.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(fontSize: 12),
+                                      ),
                                     ),
                             ),
                             Padding(
@@ -256,7 +271,12 @@ class _ChartsSheet extends StatelessWidget {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: Text(chart.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                    child: Text(
+                                      chart.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                    ),
                                   ),
                                   if (chart.editable) ...[
                                     IconButton(
@@ -266,12 +286,23 @@ class _ChartsSheet extends StatelessWidget {
                                         final at = charts.indexOf(chart);
                                         final choice = await askChart(context, existing: chart, cubit: cubit);
                                         final now = cubit.sheet.charts;
-                                        if (choice != null && at >= 0 && at < now.length) cubit.updateChart(now[at], kind: choice.kind, title: choice.title, stacked: choice.stacked, percent: choice.percent);
+                                        if (choice != null && at >= 0 && at < now.length)
+                                          cubit.updateChart(now[at], kind: choice.kind, title: choice.title, stacked: choice.stacked, percent: choice.percent);
                                       },
                                       icon: const Icon(AppIcons.edit, size: 20),
                                     ),
-                                    IconButton(key: ValueKey('chart_share_$i'), tooltip: tr('Share as picture'), onPressed: () => _share(context, cubit, chart), icon: const Icon(AppIcons.share, size: 20)),
-                                    IconButton(key: ValueKey('chart_keep_$i'), tooltip: tr('Save picture in Doculoom'), onPressed: () => _keep(context, cubit, chart), icon: const Icon(AppIcons.library, size: 20)),
+                                    IconButton(
+                                      key: ValueKey('chart_share_$i'),
+                                      tooltip: tr('Share as picture'),
+                                      onPressed: () => _share(context, cubit, chart),
+                                      icon: const Icon(AppIcons.share, size: 20),
+                                    ),
+                                    IconButton(
+                                      key: ValueKey('chart_keep_$i'),
+                                      tooltip: tr('Save picture in Doculoom'),
+                                      onPressed: () => _keep(context, cubit, chart),
+                                      icon: const Icon(AppIcons.library, size: 20),
+                                    ),
                                   ],
                                   IconButton(
                                     key: ValueKey('chart_delete_$i'),

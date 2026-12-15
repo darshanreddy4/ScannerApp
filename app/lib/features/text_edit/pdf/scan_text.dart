@@ -12,7 +12,15 @@ import '../../ocr/domain/ocr_models.dart';
 
 /// A line of text found in a picture of a page, with where it is (shares of the page, from the top left) and the colours around and in it.
 class ScanLine {
-  const ScanLine({required this.text, required this.left, required this.top, required this.right, required this.bottom, this.background = 0xFFFFFF, this.ink = 0x000000});
+  const ScanLine({
+    required this.text,
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+    this.background = 0xFFFFFF,
+    this.ink = 0x000000,
+  });
   final String text;
   final double left;
   final double top;

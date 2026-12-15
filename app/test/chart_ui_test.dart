@@ -31,7 +31,12 @@ void main() {
   Future<SheetCubit> open(WidgetTester tester, {Size size = const Size(420, 860)}) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: const SheetPage(args: SheetArgs())));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const SheetPage(args: SheetArgs()),
+      ),
+    );
     await tester.pump();
     return tester.element(find.byType(Scaffold).first).read<SheetCubit>();
   }
@@ -65,7 +70,10 @@ void main() {
 
     await menu(tester, 'Charts on this sheet');
     expect(find.byKey(const ValueKey('chart_card_0')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('chart_card_0')), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is ChartPainter)), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('chart_card_0')), matching: find.byWidgetPredicate((w) => w is CustomPaint && w.painter is ChartPainter)),
+      findsOneWidget,
+    );
     expect(find.text('Sales by month'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('chart_edit_0')));
@@ -254,14 +262,51 @@ void main() {
     final charts = [
       SheetChart(
         kind: ChartKind.column,
-        series: [series('One', trend: TrendKind.linear), series('Two', kind: ChartKind.line, second: true, trend: TrendKind.polynomial, color: 0xFF336699), series('Three', kind: ChartKind.area, trend: TrendKind.exponential)],
+        series: [
+          series('One', trend: TrendKind.linear),
+          series('Two', kind: ChartKind.line, second: true, trend: TrendKind.polynomial, color: 0xFF336699),
+          series('Three', kind: ChartKind.area, trend: TrendKind.exponential),
+        ],
         col: 0,
         row: 0,
       ),
-      SheetChart(kind: ChartKind.line, series: [series('One', trend: TrendKind.movingAverage), series('Two', kind: ChartKind.column, second: true)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.bar, series: [series('One', trend: TrendKind.linear), series('Two')], col: 0, row: 0),
-      SheetChart(kind: ChartKind.column, stacked: true, series: [series('One', trend: TrendKind.linear), series('Two', kind: ChartKind.line, second: true)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.scatter, series: [series('One', trend: TrendKind.linear, color: 0xFFAA0000), series('Two', trend: TrendKind.polynomial)], col: 0, row: 0),
+      SheetChart(
+        kind: ChartKind.line,
+        series: [
+          series('One', trend: TrendKind.movingAverage),
+          series('Two', kind: ChartKind.column, second: true),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.bar,
+        series: [
+          series('One', trend: TrendKind.linear),
+          series('Two'),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.column,
+        stacked: true,
+        series: [
+          series('One', trend: TrendKind.linear),
+          series('Two', kind: ChartKind.line, second: true),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.scatter,
+        series: [
+          series('One', trend: TrendKind.linear, color: 0xFFAA0000),
+          series('Two', trend: TrendKind.polynomial),
+        ],
+        col: 0,
+        row: 0,
+      ),
     ];
     for (final chart in charts) {
       await tester.pumpWidget(
@@ -307,7 +352,11 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('point_chip_1')));
     await tester.tap(find.byKey(const ValueKey('point_chip_1')));
     await tester.pump();
-    await tester.ensureVisible(find.byKey(const ValueKey('point_color_c00000')).evaluate().isEmpty ? find.byKey(const ValueKey('point_color_ed7d31')) : find.byKey(const ValueKey('point_color_c00000')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('point_color_c00000')).evaluate().isEmpty
+          ? find.byKey(const ValueKey('point_color_ed7d31'))
+          : find.byKey(const ValueKey('point_color_c00000')),
+    );
     await tester.tap(find.byKey(const ValueKey('point_color_ed7d31')));
     await tester.pumpAndSettle();
     expect(cubit.sheet.charts.single.series.single.pointColor(1), 0xFFED7D31);
@@ -373,15 +422,76 @@ void main() {
       pointColors: points,
     );
     final charts = [
-      SheetChart(kind: ChartKind.doughnut, title: 'Ring', series: [series(points: [null, 0xFF112233])], col: 0, row: 0),
-      SheetChart(kind: ChartKind.pie, series: [series(labels: LabelKind.value)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.pie, series: [series(labels: LabelKind.none)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.column, series: [series(labels: LabelKind.value, trend: TrendKind.linear, points: [null, 0xFF445566]), series(labels: LabelKind.value)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.column, stacked: true, series: [series(labels: LabelKind.value), series(labels: LabelKind.value)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.bar, series: [series(labels: LabelKind.value, trend: TrendKind.polynomial), series()], col: 0, row: 0),
-      SheetChart(kind: ChartKind.line, series: [series(labels: LabelKind.value, trend: TrendKind.exponential), series(trend: TrendKind.movingAverage)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.area, series: [series(labels: LabelKind.value)], col: 0, row: 0),
-      SheetChart(kind: ChartKind.scatter, series: [series(labels: LabelKind.value, trend: TrendKind.linear)], col: 0, row: 0),
+      SheetChart(
+        kind: ChartKind.doughnut,
+        title: 'Ring',
+        series: [
+          series(points: [null, 0xFF112233]),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.pie,
+        series: [series(labels: LabelKind.value)],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.pie,
+        series: [series(labels: LabelKind.none)],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.column,
+        series: [
+          series(labels: LabelKind.value, trend: TrendKind.linear, points: [null, 0xFF445566]),
+          series(labels: LabelKind.value),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.column,
+        stacked: true,
+        series: [
+          series(labels: LabelKind.value),
+          series(labels: LabelKind.value),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.bar,
+        series: [
+          series(labels: LabelKind.value, trend: TrendKind.polynomial),
+          series(),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.line,
+        series: [
+          series(labels: LabelKind.value, trend: TrendKind.exponential),
+          series(trend: TrendKind.movingAverage),
+        ],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.area,
+        series: [series(labels: LabelKind.value)],
+        col: 0,
+        row: 0,
+      ),
+      SheetChart(
+        kind: ChartKind.scatter,
+        series: [series(labels: LabelKind.value, trend: TrendKind.linear)],
+        col: 0,
+        row: 0,
+      ),
     ];
     for (final chart in charts) {
       await tester.pumpWidget(
@@ -430,7 +540,9 @@ void main() {
         home: SizedBox(
           width: 320,
           height: 200,
-          child: CustomPaint(painter: ChartPainter(SheetChart(kind: ChartKind.pie, series: const [], col: 0, row: 0), const ChartData(categories: [], series: []))),
+          child: CustomPaint(
+            painter: ChartPainter(SheetChart(kind: ChartKind.pie, series: const [], col: 0, row: 0), const ChartData(categories: [], series: [])),
+          ),
         ),
       ),
     );

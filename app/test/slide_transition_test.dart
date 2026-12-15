@@ -123,7 +123,11 @@ void main() {
       expect(find.byKey(const ValueKey('canvas_0')).evaluate().isNotEmpty || find.byType(AnimatedSwitcher).evaluate().isNotEmpty, isTrue);
       await tester.tap(find.byKey(const ValueKey('slide_show')));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.descendant(of: find.byType(AnimatedSwitcher), matching: find.byType(FadeTransition)), findsWidgets, reason: 'the change is fading');
+      expect(
+        find.descendant(of: find.byType(AnimatedSwitcher), matching: find.byType(FadeTransition)),
+        findsWidgets,
+        reason: 'the change is fading',
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('slide_show')));
       await tester.pumpAndSettle();

@@ -102,9 +102,12 @@ class _ReaderPageState extends State<ReaderPage> {
     final document = PdfDocument.openFile(path);
     _pdf = PdfControllerPinch(document: document);
     if (_unlockedPath == null) {
-      document.then<void>((_) {}, onError: (Object _) {
-        _checkLocked();
-      });
+      document.then<void>(
+        (_) {},
+        onError: (Object _) {
+          _checkLocked();
+        },
+      );
     }
   }
 
@@ -357,7 +360,10 @@ class _ReaderPageState extends State<ReaderPage> {
           );
       case _ReaderAction.editText:
         final id = widget.args.libraryId;
-        context.push(_isPdf ? '/pdf-edit' : '/docx-edit', extra: id != null && _readPath == widget.args.path ? LibraryTarget(path: _readPath, id: id) : _readPath);
+        context.push(
+          _isPdf ? '/pdf-edit' : '/docx-edit',
+          extra: id != null && _readPath == widget.args.path ? LibraryTarget(path: _readPath, id: id) : _readPath,
+        );
       case _ReaderAction.edit:
         session.start(defaultFilter: settings.defaultFilter);
         final ok = await runWithProgress(context, session, () => session.importDocumentFile(widget.args.kind, _readPath));

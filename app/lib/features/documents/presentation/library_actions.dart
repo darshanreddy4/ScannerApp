@@ -77,6 +77,26 @@ Future<void> openLibraryFile(BuildContext context, ScannedDocument doc) async {
   }
 }
 
+/// Opens a library file to change it: a PDF in the text editor, the other kinds in the editor that opens them.
+Future<void> editLibraryFile(BuildContext context, ScannedDocument doc) async {
+  final path = doc.filePath;
+  if (path == null) return;
+  if (doc.fileKind == LibraryFileKind.pdf) {
+    await context.push(
+      '/pdf-edit',
+      extra: LibraryTarget(path: path, id: doc.id),
+    );
+    return;
+  }
+  await openLibraryFile(context, doc);
+}
+
+/// Whether the library file has an editor.
+bool libraryFileEditable(ScannedDocument doc) => switch (doc.fileKind) {
+  LibraryFileKind.pdf || LibraryFileKind.word || LibraryFileKind.excel || LibraryFileKind.powerpoint || LibraryFileKind.text => true,
+  LibraryFileKind.image || LibraryFileKind.other => false,
+};
+
 /// Hands a library file to another app under its own name.
 Future<void> shareLibraryFile(BuildContext context, ScannedDocument doc) async {
   final library = sl<LibraryFiles>();

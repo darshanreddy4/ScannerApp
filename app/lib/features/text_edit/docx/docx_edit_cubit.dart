@@ -2,12 +2,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/error/failures.dart';
 import 'docx_builder.dart';
 import 'docx_document.dart';
+import 'docx_to_pdf.dart';
 
 class DocxEditState extends Equatable {
   const DocxEditState({
@@ -85,9 +87,15 @@ const newDocsFolder = 'new_docs';
 
 /// Holds an open Word file and the changes made to it.
 class DocxEditCubit extends Cubit<DocxEditState> {
-  DocxEditCubit({required Future<Directory> Function() workDir}) : _workDir = workDir, super(const DocxEditState());
+  DocxEditCubit({required Future<Directory> Function() workDir, Future<Uint8List> Function(String asset) loadAsset = _bundleAsset})
+    : _workDir = workDir,
+      _loadAsset = loadAsset,
+      super(const DocxEditState());
+
+  static Future<Uint8List> _bundleAsset(String path) async => (await rootBundle.load(path)).buffer.asUint8List();
 
   final Future<Directory> Function() _workDir;
+  final Future<Uint8List> Function(String asset) _loadAsset;
   DocxDocument? _doc;
   String _name = 'Document';
   var _isNew = false;
@@ -96,6 +104,9 @@ class DocxEditCubit extends Cubit<DocxEditState> {
 
   /// The name the saved file gets: a new document keeps its name, an opened one is saved as a copy.
   String get fileName => '$_name${_isNew ? '' : '_edited'}.docx';
+
+  /// The name a PDF made of the document gets.
+  String get pdfFileName => '$_name.pdf';
   DocxDocument get document => _doc!;
 
   Future<void> open(String path) async {
@@ -306,6 +317,22 @@ class DocxEditCubit extends Cubit<DocxEditState> {
       return out;
     } catch (e) {
       emit(state.copyWith(busy: false, failure: ExportFailure('The file could not be saved.', cause: e)));
+      return null;
+    }
+  }
+
+  /// Writes the document as a PDF to a temporary place and returns its path.
+  Future<String?> exportPdf() async {
+    if (_doc == null || state.busy) return null;
+    emit(state.copyWith(busy: true, failure: null));
+    try {
+      final dir = await Directory(p.join((await _workDir()).path, 'text_edit')).create(recursive: true);
+      final out = p.join(dir.path, '${_name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')}.pdf');
+      await File(out).writeAsBytes(await docxToPdf(_doc!, loadAsset: _loadAsset, title: _name), flush: true);
+      emit(state.copyWith(busy: false));
+      return out;
+    } catch (e) {
+      emit(state.copyWith(busy: false, failure: ExportFailure('The PDF could not be made.', cause: e)));
       return null;
     }
   }

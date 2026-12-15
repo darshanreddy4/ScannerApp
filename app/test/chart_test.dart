@@ -239,10 +239,16 @@ void main() {
       final a0 = zipOf(writeXlsx(wb));
       // Add a picture anchor to the drawing, as a file with a logo has.
       final drawing = XmlDocument.parse(textOf(a0, 'xl/drawings/drawing1.xml'));
-      drawing.rootElement.children.add(XmlDocument.parse('<xdr:oneCellAnchor xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:pic/></xdr:oneCellAnchor>').rootElement.copy());
+      drawing.rootElement.children.add(
+        XmlDocument.parse(
+          '<xdr:oneCellAnchor xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:pic/></xdr:oneCellAnchor>',
+        ).rootElement.copy(),
+      );
       final patched = Archive();
       for (final f in a0.files) {
-        patched.addFile(f.name == 'xl/drawings/drawing1.xml' ? ArchiveFile.bytes(f.name, utf8.encode(drawing.toXmlString())) : ArchiveFile.bytes(f.name, f.readBytes()!));
+        patched.addFile(
+          f.name == 'xl/drawings/drawing1.xml' ? ArchiveFile.bytes(f.name, utf8.encode(drawing.toXmlString())) : ArchiveFile.bytes(f.name, f.readBytes()!),
+        );
       }
       final wb2 = readXlsx(Uint8List.fromList(ZipEncoder().encode(patched)));
       final e2 = SheetEditor(wb2);
@@ -495,7 +501,12 @@ void main() {
       final (wb, e) = book(sales);
       final c = e.addChart(wb.sheets.first, const MergeRange(0, 0, 3, 2), ChartKind.column, title: 'Mixed');
       e.updateSeries(wb.sheets.first, wb.sheets.first.charts.single, 0, (s) => s.copyWith(color: 0xFF112233, trend: TrendKind.linear));
-      e.updateSeries(wb.sheets.first, wb.sheets.first.charts.single, 1, (s) => s.copyWith(kind: ChartKind.line, secondary: true, color: 0xFFAA5500, trend: TrendKind.polynomial));
+      e.updateSeries(
+        wb.sheets.first,
+        wb.sheets.first.charts.single,
+        1,
+        (s) => s.copyWith(kind: ChartKind.line, secondary: true, color: 0xFFAA5500, trend: TrendKind.polynomial),
+      );
       return (wb, e, c);
     }
 
@@ -546,7 +557,11 @@ void main() {
       expect(back.editable, isTrue);
       expect(back.series[1].kind, ChartKind.line);
       expect(back.series[1].secondary, isFalse);
-      expect(RegExp('<c:catAx>').allMatches(textOf(zipOf(writeXlsx(wb)), 'xl/charts/chart1.xml')), hasLength(1), reason: 'one set of axes when nothing uses the second scale');
+      expect(
+        RegExp('<c:catAx>').allMatches(textOf(zipOf(writeXlsx(wb)), 'xl/charts/chart1.xml')),
+        hasLength(1),
+        reason: 'one set of axes when nothing uses the second scale',
+      );
     });
 
     test('series settings follow the cells when rows are inserted and survive a copy of the sheet', () {

@@ -413,6 +413,9 @@ void main() {
     }
     expect(find.byKey(const ValueKey('save-share')), findsOneWidget);
     expect(find.byKey(const ValueKey('save-files')), findsOneWidget);
+    expect(find.byKey(const ValueKey('save-pdf-share')), findsOneWidget);
+    expect(find.byKey(const ValueKey('save-pdf-files')), findsOneWidget);
+    expect(find.byKey(const ValueKey('save-pdf-library')), findsOneWidget);
     final saved = File('${work.path}/text_edit/sample_edited.docx');
     expect(saved.existsSync(), isTrue);
     expect(DocxDocument.open(saved.readAsBytesSync()).paragraphText(cubit.document.paragraphCount - 1), 'Final words');
@@ -461,6 +464,35 @@ void main() {
     docs = (await tester.runAsync(repo.listDocuments))!.valueOrNull!;
     expect(docs, hasLength(1), reason: 'the same document gets a new version');
     expect(DocxDocument.open(File(docs.single.filePath!).readAsBytesSync()).paragraphText(cubit.document.paragraphCount - 1), 'Second version');
+  });
+
+  testWidgets('Save PDF in Doculoom keeps a PDF of the document next to the Word file', (tester) async {
+    final root = Directory.systemTemp.createTempSync('docx_pdf_root');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final repo = DocumentRepositoryImpl(DocumentLocalDataSource(rootDir: root));
+    await sl.reset();
+    sl.registerSingleton(LibraryFiles(documents: repo, files: repo, rootDir: () async => root, tempDir: () async => work));
+    addTearDown(sl.reset);
+
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('docx-save')));
+    for (var i = 0; i < 20 && find.byKey(const ValueKey('save-pdf-library')).evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('save-pdf-library')));
+    await tester.tap(find.byKey(const ValueKey('save-pdf-library')));
+    for (var i = 0; i < 60 && find.text('Saved in Doculoom').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(find.text('Saved in Doculoom'), findsOneWidget);
+    final docs = (await tester.runAsync(repo.listDocuments))!.valueOrNull!;
+    expect(docs.map((d) => d.fileExtension).toSet(), {'docx', 'pdf'});
+    final pdf = docs.firstWhere((d) => d.fileExtension == 'pdf');
+    expect(pdf.title, 'sample');
+    expect(String.fromCharCodes(File(pdf.filePath!).readAsBytesSync().take(5)), '%PDF-');
   });
 
   testWidgets('the header and footer dialog sets the text and page numbers', (tester) async {

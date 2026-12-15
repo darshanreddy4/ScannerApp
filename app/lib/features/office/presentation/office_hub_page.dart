@@ -32,9 +32,15 @@ class OfficeHubPage extends StatelessWidget {
       if (path == null || !context.mounted) return;
       final libraryId = sl<LibraryFiles>().stagedFrom(path);
       if (sheets) {
-        await context.push('/sheet', extra: SheetArgs(path: path, libraryId: libraryId));
+        await context.push(
+          '/sheet',
+          extra: SheetArgs(path: path, libraryId: libraryId),
+        );
       } else {
-        await context.push('/slides', extra: libraryId == null ? path : LibraryTarget(path: path, id: libraryId));
+        await context.push(
+          '/slides',
+          extra: libraryId == null ? path : LibraryTarget(path: path, id: libraryId),
+        );
       }
     } catch (_) {
       if (context.mounted) showFailure(context, const PermissionFailure('The file picker is unavailable.'));
@@ -46,7 +52,7 @@ class OfficeHubPage extends StatelessWidget {
     final sheets = hub == OfficeHub.sheets;
     final conversions = [
       for (final c in OfficeConversion.values)
-        if (c.isSlides != sheets) c,
+        if (sheets ? c.isSheets : c.isSlides) c,
     ];
     return Scaffold(
       appBar: AppBar(title: Text(sheets ? 'Spreadsheets' : 'Presentations')),
@@ -67,7 +73,9 @@ class OfficeHubPage extends StatelessWidget {
               key: const ValueKey('hub_new'),
               icon: AppIcons.add,
               title: sheets ? 'New spreadsheet' : 'New presentation',
-              subtitle: sheets ? 'Start blank, or from a ready-made sheet with the formulas done.' : 'Start blank, or from a ready-made set of slides and colours.',
+              subtitle: sheets
+                  ? 'Start blank, or from a ready-made sheet with the formulas done.'
+                  : 'Start blank, or from a ready-made set of slides and colours.',
               onTap: () => sheets ? startNewSpreadsheet(context) : startNewPresentation(context),
             ),
             const Padding(

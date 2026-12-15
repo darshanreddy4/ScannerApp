@@ -96,6 +96,20 @@ Future<void> startImportFile(BuildContext context, ImportKind kind, {String? fol
   }
 }
 
+/// Converts a PDF or Word file that is already on the phone (for example one kept in the library) to pages and opens the page editor.
+Future<void> startImportFromPath(BuildContext context, ImportKind kind, String path) async {
+  final session = context.read<ScanSessionCubit>();
+  final settings = context.read<SettingsCubit>().state;
+  session.start(defaultFilter: settings.defaultFilter);
+  final ok = await runWithProgress(context, session, () => session.importDocumentFile(kind, path));
+  if (!context.mounted) return;
+  if (!ok) {
+    if (session.state.error != null) showFailure(context, session.state.error!);
+  } else {
+    context.push('/scan/edit');
+  }
+}
+
 Future<void> _dropPickedCopies() async {
   try {
     await FilePicker.clearTemporaryFiles();

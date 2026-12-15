@@ -122,7 +122,15 @@ class ChartPainter extends CustomPainter {
     final raw = (hi - lo) / 5;
     final mag = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
     final f = raw / mag;
-    final step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+    final step =
+        (f <= 1
+            ? 1
+            : f <= 2
+            ? 2
+            : f <= 5
+            ? 5
+            : 10) *
+        mag;
     return (min: (lo / step).floor() * step, max: (hi / step).ceil() * step, step: step);
   }
 
@@ -194,12 +202,21 @@ class ChartPainter extends CustomPainter {
       // Every piled point is shown as its share of the total of the piled values.
       final totals = [
         for (var i = 0; i < n; i++)
-          [for (var j = 0; j < count; j++) if (stackedSeries(j)) j].fold<double>(0, (m, j) => m + (i < data.series[j].values.length ? (data.series[j].values[i] ?? 0).abs() : 0)),
+          [
+            for (var j = 0; j < count; j++)
+              if (stackedSeries(j)) j,
+          ].fold<double>(0, (m, j) => m + (i < data.series[j].values.length ? (data.series[j].values[i] ?? 0).abs() : 0)),
       ];
       series = [
         for (var j = 0; j < count; j++)
           stackedSeries(j)
-              ? (name: data.series[j].name, values: <double?>[for (var i = 0; i < data.series[j].values.length; i++) data.series[j].values[i] == null || totals[i] == 0 ? null : data.series[j].values[i]! / totals[i] * 100])
+              ? (
+                  name: data.series[j].name,
+                  values: <double?>[
+                    for (var i = 0; i < data.series[j].values.length; i++)
+                      data.series[j].values[i] == null || totals[i] == 0 ? null : data.series[j].values[i]! / totals[i] * 100,
+                  ],
+                )
               : data.series[j],
       ];
     }
@@ -208,8 +225,14 @@ class ChartPainter extends CustomPainter {
 
     ({double min, double max, double step}) scaleOf(bool sec) {
       var lo = 0.0, hi = 0.0;
-      final mine = [for (var i = 0; i < count; i++) if (second(i) == sec) i];
-      final piled = [for (final i in mine) if (stackedSeries(i)) i];
+      final mine = [
+        for (var i = 0; i < count; i++)
+          if (second(i) == sec) i,
+      ];
+      final piled = [
+        for (final i in mine)
+          if (stackedSeries(i)) i,
+      ];
       for (var p = 0; p < n; p++) {
         var pos = 0.0, neg = 0.0;
         for (final i in piled) {
@@ -314,12 +337,17 @@ class ChartPainter extends CustomPainter {
     final axisPaint = Paint()
       ..color = const Color(0xFF888888)
       ..strokeWidth = 1;
-    horizontal ? canvas.drawLine(Offset(zero, plot.top), Offset(zero, plot.bottom), axisPaint) : canvas.drawLine(Offset(plot.left, zero), Offset(plot.right, zero), axisPaint);
+    horizontal
+        ? canvas.drawLine(Offset(zero, plot.top), Offset(zero, plot.bottom), axisPaint)
+        : canvas.drawLine(Offset(plot.left, zero), Offset(plot.right, zero), axisPaint);
 
     final equations = <({String text, Color color})>[];
     for (final sec in [false, true]) {
       if (sec && !hasSecond) continue;
-      final mine = [for (var i = 0; i < count; i++) if (second(i) == sec) i];
+      final mine = [
+        for (var i = 0; i < count; i++)
+          if (second(i) == sec) i,
+      ];
 
       // Areas first, then bars, then lines, as spreadsheet programs layer them.
       final areaBase = List<double>.filled(n, 0);

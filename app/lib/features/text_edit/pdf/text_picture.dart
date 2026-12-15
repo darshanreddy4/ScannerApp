@@ -27,7 +27,14 @@ bool _isRtl(String text) {
 }
 
 /// Draws [text] at [sizePt] in the colour [rgb] (0xRRGGBB), four times larger than needed so it stays sharp when printed.
-Future<TextPicture> renderTextPicture(String text, {required double sizePt, int rgb = 0, bool bold = false, bool italic = false, String family = 'sans'}) async {
+Future<TextPicture> renderTextPicture(
+  String text, {
+  required double sizePt,
+  int rgb = 0,
+  bool bold = false,
+  bool italic = false,
+  String family = 'sans',
+}) async {
   const scale = 4.0;
   final painter = TextPainter(
     text: TextSpan(
